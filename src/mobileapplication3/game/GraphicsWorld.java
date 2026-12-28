@@ -661,6 +661,44 @@ public class GraphicsWorld extends World {
         int angle = FXUtil.angleInDegrees2FX(carbody.rotation2FX());
         int cos = Mathh.cos(angle);
         int sin = Mathh.sin(angle);
+
+        // A pointed orange rocket-racer shell, drawn over the standard chassis.
+        int[] localX = {-112, -78, 72, 128, 72, -78};
+        int[] localY = {0, -25, -20, 0, 20, 25};
+        int[] px = new int[localX.length];
+        int[] py = new int[localY.length];
+        for (int i = 0; i < localX.length; i++) {
+            int wx = carX + (localX[i] * cos - localY[i] * sin) / 1000;
+            int wy = carY + (localX[i] * sin + localY[i] * cos) / 1000;
+            px[i] = xToPX(wx, wy);
+            py[i] = yToPX(wx, wy);
+        }
+        g.setColor(0xD9471F);
+        g.fillTriangle(px[0], py[0], px[1], py[1], px[3], py[3]);
+        g.fillTriangle(px[0], py[0], px[3], py[3], px[5], py[5]);
+        g.setColor(0xFF8A24);
+        g.fillTriangle(px[1], py[1], px[2], py[2], px[3], py[3]);
+        g.fillTriangle(px[5], py[5], px[3], py[3], px[4], py[4]);
+
+        // Dark canopy and a bright nose stripe make the selected car distinct.
+        int canopyX1 = xToPX(carX + (5 * cos + 13 * sin) / 1000,
+                carY + (5 * sin - 13 * cos) / 1000);
+        int canopyY1 = yToPX(carX + (5 * cos + 13 * sin) / 1000,
+                carY + (5 * sin - 13 * cos) / 1000);
+        int canopyX2 = xToPX(carX + (58 * cos + 11 * sin) / 1000,
+                carY + (58 * sin - 11 * cos) / 1000);
+        int canopyY2 = yToPX(carX + (58 * cos + 11 * sin) / 1000,
+                carY + (58 * sin - 11 * cos) / 1000);
+        int canopyX3 = xToPX(carX + (76 * cos - 5 * sin) / 1000,
+                carY + (76 * sin + 5 * cos) / 1000);
+        int canopyY3 = yToPX(carX + (76 * cos - 5 * sin) / 1000,
+                carY + (76 * sin + 5 * cos) / 1000);
+        g.setColor(0x183C59);
+        g.fillTriangle(canopyX1, canopyY1, canopyX2, canopyY2, canopyX3, canopyY3);
+        g.setColor(0x9CEBFF);
+        g.drawLine(canopyX1, canopyY1, canopyX2, canopyY2);
+
+        // Twin metal booster housings mounted behind the rear axle.
         for (int side = -1; side <= 1; side += 2) {
             int worldX = carX - 125 * cos / 1000 + side * 22 * sin / 1000;
             int worldY = carY - 125 * sin / 1000 - side * 22 * cos / 1000;
