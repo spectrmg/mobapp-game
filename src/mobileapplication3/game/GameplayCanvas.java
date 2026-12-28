@@ -775,7 +775,7 @@ public class GameplayCanvas extends CanvasComponent {
             }
 
             if (hoverCarSelected && hoverLiftTurnedOn) {
-                int liftPower = 210000;
+                int liftPower = 650000;
                 bufFXVector.xFX = 0;
                 bufFXVector.yFX = convertByTimestep(-liftPower);
                 world.carbody.applyMomentum(bufFXVector);
@@ -1990,6 +1990,12 @@ public class GameplayCanvas extends CanvasComponent {
         pointerX = x;
         pointerY = y;
 
+        // Keep a held auxiliary control active until the finger is released.
+        if (pointerBoostActive) {
+            rocketBoostTurnedOn = rocketCarSelected;
+            hoverLiftTurnedOn = hoverCarSelected;
+        }
+
         restartGestureStarted = isRestartGestureStarted();
 
         if (restartGestureCompleted != (restartGestureCompleted = isRestartGestureCompleted())) {
@@ -2104,6 +2110,7 @@ public class GameplayCanvas extends CanvasComponent {
         int cx = scW * 4 / 5;
         int cy = scH * 3 / 5;
         int radius = Math.max(24, Math.min(scW, scH) / 12);
+        radius = radius * 3 / 2;
         int dx = x - cx;
         int dy = y - cy;
         return dx * dx + dy * dy <= radius * radius;

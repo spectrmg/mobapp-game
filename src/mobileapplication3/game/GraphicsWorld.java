@@ -406,112 +406,170 @@ public class GraphicsWorld extends World {
         }
     }
 
-    /**
-     * Endless-mode scenery. Every 50 points changes day/night; every 100
-     * points advances to the next biome. The scenery is deliberately drawn
-     * with the platform Graphics API so it works on all game ports.
-     */
-    private static Image endlessBackgroundAtlas;
-    private static Image endlessBackground;
-    private static int endlessBackgroundIndex = -1;
-    private static int endlessBackgroundTileWidth = -1;
-    private static int endlessBackgroundWidth = -1;
-    private static int endlessBackgroundHeight = -1;
+    /** Crisp, resolution-independent endless-mode scenery. */
     private final int[] rocketCarScreenX = new int[6];
     private final int[] rocketCarScreenY = new int[6];
     private long endlessWorldShift = 0;
-    private int endlessBackgroundStartX = 0;
 
     private void drawEndlessBiomeBackground(Graphics g) {
         int phase = Math.max(0, game.getPoints()) / 50;
         int biome = (phase / 2) % 4;
         boolean night = (phase % 2) == 1;
-        int imageIndex = biome * 2 + (night ? 1 : 0);
-        int sky;
-        int road;
+        int skyTop, skyBottom, farColor, midColor, nearColor, accent;
         switch (biome) {
             case 1:
-                sky = night ? 0x09172D : 0xBDEBFA;
-                road = night ? 0xE8F6FF : 0x315E75;
+                skyTop = night ? 0x101D3B : 0x5CA7D4;
+                skyBottom = night ? 0x263A60 : 0xDDF4F6;
+                farColor = night ? 0x263B5B : 0x719DB4;
+                midColor = night ? 0x344F70 : 0xA8D3DF;
+                nearColor = night ? 0x263D56 : 0xD9EFF0;
+                accent = night ? 0x89B8E8 : 0xFFFFFF;
                 break;
             case 2:
-                sky = night ? 0x101B31 : 0xA8D8B0;
-                road = night ? 0x567A67 : 0x426B36;
+                skyTop = night ? 0x101D32 : 0x6EB5CE;
+                skyBottom = night ? 0x263B45 : 0xD9E8B8;
+                farColor = night ? 0x263D3D : 0x668A72;
+                midColor = night ? 0x1C453C : 0x477B55;
+                nearColor = night ? 0x17372F : 0x285F3F;
+                accent = night ? 0x80A6A0 : 0xA9D68B;
                 break;
             case 3:
-                sky = night ? 0x210E20 : 0xF38B4E;
-                road = night ? 0x5A3040 : 0x6A3430;
+                skyTop = night ? 0x171A37 : 0x7189AC;
+                skyBottom = night ? 0x3B2941 : 0xF1A06E;
+                farColor = night ? 0x332B43 : 0x76545A;
+                midColor = night ? 0x472C3D : 0x9A5148;
+                nearColor = night ? 0x2D2638 : 0x60383B;
+                accent = night ? 0xFF8750 : 0xFFB35C;
                 break;
             default:
-                sky = night ? 0x11152E : 0x69B9E8;
-                road = night ? 0x59412F : 0xD68A35;
+                skyTop = night ? 0x111B3A : 0x4EA5E5;
+                skyBottom = night ? 0x28345C : 0xF6C27E;
+                farColor = night ? 0x34365A : 0xB97966;
+                midColor = night ? 0x4A405B : 0xD18B61;
+                nearColor = night ? 0x3A3448 : 0xE9A45E;
+                accent = night ? 0xE8B9A0 : 0xFFD18A;
                 break;
         }
-        currColBg = colBg = sky;
-        currColLandscape = colLandscape = road;
-        try {
-            if (endlessBackgroundAtlas == null) {
-                endlessBackgroundAtlas = Image.createImage("/biome_atlas.jpg");
-            }
-            if (endlessBackgroundAtlas != null) {
-                int transitionProgress = Math.max(0, game.getPoints()) % 50;
-                int fromIndex = imageIndex;
-                int toIndex = imageIndex;
-                int blend = 255;
-                if (phase > 0 && transitionProgress < 5) {
-                    int previousPhase = phase - 1;
-                    fromIndex = (previousPhase / 2) % 4 * 2 + ((previousPhase % 2 == 1) ? 1 : 0);
-                    blend = (transitionProgress + 5) * 255 / 10;
-                } else if (transitionProgress >= 45) {
-                    int nextPhase = phase + 1;
-                    toIndex = (nextPhase / 2) % 4 * 2 + ((nextPhase % 2 == 1) ? 1 : 0);
-                    blend = (transitionProgress - 45) * 255 / 10;
-                }
-                int cacheKey = fromIndex * 100000 + toIndex * 1000 + blend;
-                if (endlessBackground == null || endlessBackgroundIndex != cacheKey ||
-                        endlessBackgroundWidth != scWidth || endlessBackgroundHeight != scHeight) {
-                    int tileSourceWidth = 256;
-                    int tileSourceHeight = 84;
-                    int[] fromPixels = new int[tileSourceWidth * tileSourceHeight];
-                    int[] toPixels = new int[tileSourceWidth * tileSourceHeight];
-                    endlessBackgroundAtlas.getRGB(fromPixels, 0, tileSourceWidth,
-                            (fromIndex % 2) * tileSourceWidth, (fromIndex / 2) * tileSourceHeight,
-                            tileSourceWidth, tileSourceHeight);
-                    endlessBackgroundAtlas.getRGB(toPixels, 0, tileSourceWidth,
-                            (toIndex % 2) * tileSourceWidth, (toIndex / 2) * tileSourceHeight,
-                            tileSourceWidth, tileSourceHeight);
-                    int[] pixels = new int[fromPixels.length];
-                    for (int i = 0; i < pixels.length; i++) {
-                        int colorA = fromPixels[i], colorB = toPixels[i];
-                        int red = (((colorA >> 16) & 255) * (255 - blend) + ((colorB >> 16) & 255) * blend) / 255;
-                        int green = (((colorA >> 8) & 255) * (255 - blend) + ((colorB >> 8) & 255) * blend) / 255;
-                        int blue = ((colorA & 255) * (255 - blend) + (colorB & 255) * blend) / 255;
-                        pixels[i] = (red << 16) | (green << 8) | blue;
-                    }
-                    Image tile = Image.createRGBImage(pixels, tileSourceWidth, tileSourceHeight, false);
-                    int tileWidth = Math.max(scWidth * 3 / 2, scHeight * 2);
-                    endlessBackground = tile.scale(tileWidth, scHeight);
-                    endlessBackgroundTileWidth = tileWidth;
-                    endlessBackgroundIndex = cacheKey;
-                    endlessBackgroundWidth = scWidth;
-                    endlessBackgroundHeight = scHeight;
-                }
-            }
-            if (endlessBackground != null) {
-                int tileWidth = endlessBackgroundTileWidth;
-                long travelled = (long) carX + endlessWorldShift - endlessBackgroundStartX;
-                int scroll = (int) ((Math.max(0L, travelled) / 12L) % Math.max(1, tileWidth));
-                g.drawImage(endlessBackground, -scroll, 0, Graphics.TOP | Graphics.LEFT);
-                g.drawImage(endlessBackground, tileWidth - scroll, 0, Graphics.TOP | Graphics.LEFT);
-            } else {
-                g.setColor(sky);
-                g.fillRect(0, 0, scWidth, scHeight);
-            }
-        } catch (Exception ex) {
-            Logger.log(ex);
-            g.setColor(sky);
-            g.fillRect(0, 0, scWidth, scHeight);
+        currColBg = colBg = skyTop;
+        currColLandscape = colLandscape = nearColor;
+
+        // Smooth vertical sky gradient; fixed work per frame, no bitmap scaling.
+        int bands = 32;
+        for (int i = 0; i < bands; i++) {
+            int r = ((skyTop >> 16) & 255) * (bands - i) + ((skyBottom >> 16) & 255) * i;
+            int gr = ((skyTop >> 8) & 255) * (bands - i) + ((skyBottom >> 8) & 255) * i;
+            int b = (skyTop & 255) * (bands - i) + (skyBottom & 255) * i;
+            g.setColor(((r / bands) << 16) | ((gr / bands) << 8) | (b / bands));
+            int y1 = scHeight * i / bands;
+            int y2 = scHeight * (i + 1) / bands;
+            g.fillRect(0, y1, scWidth, y2 - y1 + 1);
         }
+
+        long distance = Math.max(0L, ((long) carX + endlessWorldShift) / 10L);
+        if (night) {
+            g.setColor(0xF0F3FF);
+            for (int i = 0; i < 34; i++) {
+                int sx = (int) ((i * 173L + 47L - distance / 30L) % Math.max(1, scWidth));
+                int sy = 18 + (i * 47) % Math.max(30, scHeight / 2);
+                g.fillRect(sx, sy, (i % 5 == 0) ? 3 : 2, (i % 5 == 0) ? 3 : 2);
+            }
+            int moonX = scWidth * 3 / 4 - (int) (distance / 24L % Math.max(1, scWidth / 5));
+            int moonSize = Math.max(34, scHeight / 13);
+            g.setColor(0xE5EEFF);
+            g.fillArc(moonX, scHeight / 9, moonSize, moonSize, 0, 360);
+            g.setColor(skyTop);
+            g.fillArc(moonX + scHeight / 70, scHeight / 9 - scHeight / 80,
+                    moonSize, moonSize, 0, 360);
+        } else {
+            int sunX = scWidth * 3 / 4 - (int) (distance / 35L % Math.max(1, scWidth / 5));
+            int sunY = scHeight / 5;
+            int sunSize = Math.max(38, scHeight / 11);
+            g.setColor(accent);
+            g.fillArc(sunX - sunSize / 3, sunY - sunSize / 3, sunSize * 5 / 3, sunSize * 5 / 3, 0, 360);
+            g.setColor(0xFFF3D1);
+            g.fillArc(sunX, sunY, sunSize, sunSize, 0, 360);
+        }
+
+        int cloudShift = (int) (distance / 8L % Math.max(1, scWidth + 180));
+        g.setColor(night ? 0x4B5875 : 0xF4F7F5);
+        for (int i = -1; i < 5; i++) {
+            int x = i * (scWidth / 3 + 70) - cloudShift;
+            int y = scHeight / 5 + (i % 3) * scHeight / 15;
+            drawSceneryCloud(g, x, y, Math.max(42, scWidth / 12));
+        }
+
+        int segment = Math.max(150, scWidth / 3);
+        int farShift = (int) (distance / 12L % segment);
+        int midShift = (int) (distance / 5L % segment);
+        for (int i = -1; i <= scWidth / segment + 2; i++) {
+            int x = i * segment - farShift;
+            int base = scHeight * 3 / 5;
+            g.setColor(farColor);
+            if (biome == 1) {
+                int peak = scHeight / 5 + (i % 2) * scHeight / 12;
+                g.fillTriangle(x, base, x + segment / 2, peak, x + segment, base);
+                g.setColor(accent);
+                g.fillTriangle(x + segment / 3, base - scHeight / 9, x + segment / 2, peak, x + segment * 2 / 3, base - scHeight / 10);
+            } else if (biome == 3) {
+                g.fillTriangle(x, base, x + segment / 2, scHeight / 4 + (i % 2) * scHeight / 14, x + segment, base);
+            } else {
+                g.fillTriangle(x, base, x + segment / 2, scHeight / 3 + (i % 3) * scHeight / 18, x + segment, base);
+            }
+        }
+
+        for (int i = -1; i <= scWidth / segment + 2; i++) {
+            int x = i * segment - midShift;
+            int base = scHeight * 3 / 4;
+            g.setColor(midColor);
+            if (biome == 0) {
+                g.fillRect(x + segment / 5, base - scHeight / 7, segment * 3 / 5, scHeight / 7);
+                g.fillTriangle(x + segment / 5, base - scHeight / 7, x + segment / 4, base - scHeight / 4, x + segment * 4 / 5, base - scHeight / 7);
+                g.setColor(accent);
+                g.drawLine(x + segment / 4, base - scHeight / 7, x + segment * 3 / 4, base - scHeight / 7);
+            } else if (biome == 1) {
+                g.fillTriangle(x, base, x + segment / 2, base - scHeight / 5, x + segment, base);
+                g.setColor(accent);
+                g.drawLine(x + segment / 2, base - scHeight / 5, x + segment * 2 / 3, base - scHeight / 9);
+            } else if (biome == 2) {
+                g.fillTriangle(x + segment / 2, base - scHeight / 4, x + segment / 8, base, x + segment * 7 / 8, base);
+                g.fillTriangle(x + segment / 2, base - scHeight / 6, x + segment / 5, base - scHeight / 12, x + segment * 4 / 5, base - scHeight / 12);
+            } else {
+                g.fillTriangle(x + segment / 8, base, x + segment / 2, base - scHeight / 3, x + segment * 7 / 8, base);
+                g.setColor(accent);
+                g.drawLine(x + segment / 2, base - scHeight / 3, x + segment * 3 / 5, base - scHeight / 5);
+            }
+        }
+
+        int nearShift = (int) (distance / 2L % Math.max(1, segment / 2));
+        for (int i = -1; i <= scWidth / (segment / 2) + 2; i++) {
+            int x = i * (segment / 2) - nearShift;
+            int base = scHeight * 4 / 5;
+            if (biome == 0) {
+                g.setColor(night ? 0x31594A : 0x347A4D);
+                int h = scHeight / 5 + (i % 3) * scHeight / 24;
+                g.fillRect(x + segment / 4, base - h, Math.max(5, segment / 35), h);
+                g.fillArc(x + segment / 4 - segment / 20, base - h / 2, segment / 10, segment / 9, 0, 360);
+            } else if (biome == 1) {
+                g.setColor(nearColor);
+                g.fillTriangle(x, base, x + segment / 5, base - scHeight / 8, x + segment * 2 / 5, base);
+            } else if (biome == 2) {
+                g.setColor(nearColor);
+                g.fillTriangle(x + segment / 5, base - scHeight / 4, x, base, x + segment * 2 / 5, base);
+            } else {
+                g.setColor(nearColor);
+                g.fillArc(x, base - scHeight / 9, segment / 4, scHeight / 5, 0, 360);
+                g.setColor(accent);
+                g.drawLine(x + segment / 8, base - scHeight / 12, x + segment / 7, base - scHeight / 24);
+            }
+        }
+    }
+
+    private void drawSceneryCloud(Graphics g, int x, int y, int width) {
+        int h = Math.max(14, width / 3);
+        g.fillArc(x, y + h / 4, width / 2, h, 0, 360);
+        g.fillArc(x + width / 4, y, width / 2, h + h / 3, 0, 360);
+        g.fillArc(x + width / 2, y + h / 4, width / 2, h, 0, 360);
+        g.fillRect(x + width / 5, y + h / 2, width * 3 / 5, h / 2);
     }
 
     private void drawBodies(Graphics g) {
