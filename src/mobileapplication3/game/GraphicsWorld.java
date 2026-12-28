@@ -590,7 +590,7 @@ public class GraphicsWorld extends World {
                 continue;
             }
             if (b != leftWheel && b != rightWheel && !(b == carbody && game != null &&
-                    (game.isRocketCarSelected() || game.isHoverCarSelected()))) {
+                    (game.isRocketCarSelected() || game.isHoverCarSelected() || game.isRallyCarSelected()))) {
                 drawBody(g, b);
             }
         }
@@ -701,6 +701,8 @@ public class GraphicsWorld extends World {
     private static final int[] HOVER_SHELL = {-128, 0, -88, -27, 55, -24, 130, 0, 55, 24, -88, 27};
     private static final int[] CANOPY = {-5, -14, 34, -18, 70, -5, 35, 4};
     private static final int[] REAR_POD = {-140, -11, -110, -11, -100, 0, -110, 11, -140, 11};
+    private static final int[] RALLY_SHELL = {-118, 14, -116, -14, -68, -18, -42, -39, 30, -39, 65, -18, 125, -7, 126, 14};
+    private static final int[] RALLY_WINDOW = {-37, -34, 25, -34, 49, -19, -47, -19};
     private static final int[] HOVER_PAD = {-28, -8, 17, -8, 28, 0, 17, 8, -28, 8};
 
     private void projectVehiclePoint(int x, int y, int index) {
@@ -764,6 +766,20 @@ public class GraphicsWorld extends World {
                 vehicleTriangle(g, 0x74F2FF, -98, 24, -49, 24, -74, 29);
                 vehicleTriangle(g, 0x74F2FF, 50, 24, 99, 24, 74, 29);
             }
+        }
+        if (game != null && game.isRallyCarSelected() && carbody != null) {
+            int angle = FXUtil.angleInDegrees2FX(carbody.rotation2FX());
+            vehicleCos = Mathh.cos(angle);
+            vehicleSin = Mathh.sin(angle);
+            vehiclePolygon(g, 0x563275, RALLY_SHELL, 0, 0);
+            vehicleTriangle(g, 0xA65DE0, -113, -12, 63, -16, 122, -6);
+            vehicleTriangle(g, 0x8545B5, -113, -12, 122, -6, -115, 11);
+            vehiclePolygon(g, 0x173A52, RALLY_WINDOW, 0, 0);
+            vehicleTriangle(g, 0x83CFE5, -31, -31, 16, -31, -35, -23);
+            vehicleTriangle(g, 0xF9E65B, 49, -15, 80, -12, 105, -6);
+            vehicleTriangle(g, 0xF9E65B, -105, -18, -95, -18, -84, 8);
+            vehicleTriangle(g, 0x49305F, -112, -15, -106, -15, -110, -30);
+            vehicleTriangle(g, 0xF9E65B, -129, -33, -91, -33, -96, -28);
         }
         if (!hover) {
             drawWheel(g, leftWheel);
