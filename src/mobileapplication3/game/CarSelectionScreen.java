@@ -10,14 +10,15 @@ public class CarSelectionScreen extends GenericMenu {
             "",
             "Standard car",
             "Rocket car",
+            "Hover car",
             "Back",
             ""
     };
 
     public CarSelectionScreen() {
-        loadParams(options, GameplayCanvas.isRocketCarSelected() ? 2 : 1);
+        loadParams(options, GameplayCanvas.isHoverCarSelected() ? 3 : (GameplayCanvas.isRocketCarSelected() ? 2 : 1));
         setFirstReachable(1);
-        setLastReachable(3);
+        setLastReachable(4);
     }
 
     void selectPressed() {
@@ -25,6 +26,10 @@ public class CarSelectionScreen extends GenericMenu {
             GameplayCanvas.setRocketCarSelected(false);
         } else if (selected == 2) {
             GameplayCanvas.setRocketCarSelected(true);
+            GameplayCanvas.setHoverCarSelected(false);
+        } else if (selected == 3) {
+            GameplayCanvas.setHoverCarSelected(true);
+            GameplayCanvas.setRocketCarSelected(false);
         }
         RootContainer.setRootUIComponent(new MenuCanvas());
     }

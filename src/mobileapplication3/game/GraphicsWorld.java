@@ -210,6 +210,8 @@ public class GraphicsWorld extends World {
         addConstraint(rightjoint);
 
         bgXOffset = spawnX;
+        endlessWorldShift = 0;
+        endlessBackgroundStartX = spawnX;
     }
 
     public void destroyCar() {
@@ -416,6 +418,8 @@ public class GraphicsWorld extends World {
     private static int endlessBackgroundHeight = -1;
     private final int[] rocketCarScreenX = new int[6];
     private final int[] rocketCarScreenY = new int[6];
+    private long endlessWorldShift = 0;
+    private int endlessBackgroundStartX = 0;
 
     private void drawEndlessBiomeBackground(Graphics g) {
         int phase = Math.max(0, game.getPoints()) / 50;
@@ -430,16 +434,16 @@ public class GraphicsWorld extends World {
                 road = night ? 0xE8F6FF : 0x315E75;
                 break;
             case 2:
-                sky = night ? 0x10182C : 0xA9D9F2;
-                road = night ? 0xB7DCA2 : 0x263F29;
+                sky = night ? 0x101B31 : 0xA8D8B0;
+                road = night ? 0x567A67 : 0x426B36;
                 break;
             case 3:
-                sky = night ? 0x210F25 : 0xF3A06D;
-                road = night ? 0xFFB36B : 0x39201E;
+                sky = night ? 0x210E20 : 0xF38B4E;
+                road = night ? 0x5A3040 : 0x6A3430;
                 break;
             default:
-                sky = night ? 0x111B3B : 0xF6C978;
-                road = night ? 0xF4C66C : 0x56331F;
+                sky = night ? 0x11152E : 0x69B9E8;
+                road = night ? 0x59412F : 0xD68A35;
                 break;
         }
         currColBg = colBg = sky;
@@ -451,20 +455,25 @@ public class GraphicsWorld extends World {
             if (endlessBackgroundAtlas != null &&
                     (endlessBackground == null || endlessBackgroundIndex != imageIndex ||
                      endlessBackgroundWidth != scWidth || endlessBackgroundHeight != scHeight)) {
-                int tileWidth = 256;
-                int tileHeight = 84;
-                int[] pixels = new int[tileWidth * tileHeight];
-                endlessBackgroundAtlas.getRGB(pixels, 0, tileWidth,
-                        (imageIndex % 2) * tileWidth, (imageIndex / 2) * tileHeight,
-                        tileWidth, tileHeight);
-                Image tile = Image.createRGBImage(pixels, tileWidth, tileHeight, false);
-                endlessBackground = tile.scale(scWidth, scHeight);
+                int tileSourceWidth = 256;
+                int tileSourceHeight = 84;
+                int[] pixels = new int[tileSourceWidth * tileSourceHeight];
+                endlessBackgroundAtlas.getRGB(pixels, 0, tileSourceWidth,
+                        (imageIndex % 2) * tileSourceWidth, (imageIndex / 2) * tileSourceHeight,
+                        tileSourceWidth, tileSourceHeight);
+                Image tile = Image.createRGBImage(pixels, tileSourceWidth, tileSourceHeight, false);
+                int tileWidth = Math.max(scWidth * 2, scHeight * 3);
+                endlessBackground = tile.scale(tileWidth, scHeight);
                 endlessBackgroundIndex = imageIndex;
                 endlessBackgroundWidth = scWidth;
                 endlessBackgroundHeight = scHeight;
             }
             if (endlessBackground != null) {
-                g.drawImage(endlessBackground, 0, 0, Graphics.TOP | Graphics.LEFT);
+                int tileWidth = endlessBackground.getWidth();
+                long travelled = (long) carX + endlessWorldShift - endlessBackgroundStartX;
+                int scroll = (int) ((Math.max(0L, travelled) / 12L) % Math.max(1, tileWidth));
+                g.drawImage(endlessBackground, -scroll, 0, Graphics.TOP | Graphics.LEFT);
+                g.drawImage(endlessBackground, tileWidth - scroll, 0, Graphics.TOP | Graphics.LEFT);
             } else {
                 g.setColor(sky);
                 g.fillRect(0, 0, scWidth, scHeight);
@@ -598,10 +607,45 @@ public class GraphicsWorld extends World {
     private void drawCar(Graphics g) {
         if (game != null && game.isRocketCarSelected() && carbody != null) {
             drawRocketCarDetails(g);
+        } else if (game != null && game.isHoverCarSelected() && carbody != null) {
+            drawHoverCarDetails(g);
         }
         drawRocketBoost(g);
-        drawWheel(g, leftWheel);
-        drawWheel(g, rightWheel);
+        if (game == null || !game.isHoverCarSelected()) {
+            drawWheel(g, leftWheel);
+            drawWheel(g, rightWheel);
+        }
+    }
+
+    /** Magnetic hovercraft shell and glowing lift pods. */
+    private void drawHoverCarDetails(Graphics g) {
+        int angle = FXUtil.angleInDegrees2FX(carbody.rotation2FX());
+        int cos = Mathh.cos(angle);
+        int sin = Mathh.sin(angle);
+        int cx = xToPX(carX, carY);
+        int cy = yToPX(carX, carY);
+        int noseX = xToPX(carX + 130 * cos / 1000, carY + 130 * sin / 1000);
+        int noseY = yToPX(carX + 130 * cos / 1000, carY + 130 * sin / 1000);
+        int tailX = xToPX(carX - 120 * cos / 1000, carY - 120 * sin / 1000);
+        int tailY = yToPX(carX - 120 * sin / 1000, carY - 120 * sin / 1000);
+        int sideX = -sin * 24 / 1000;
+        int sideY = cos * 24 / 1000;
+        g.setColor(0x285D78);
+        g.fillTriangle(tailX + sideX, tailY + sideY, noseX, noseY, tailX - sideX, tailY - sideY);
+        g.setColor(0x42C7D9);
+        g.fillTriangle(cx - sideX, cy - sideY, noseX, noseY, cx + sideX, cy + sideY);
+        g.setColor(0xDDFBFF);
+        g.fillArc(cx - 24, cy - 18, 48, 28, 0, 360);
+        int glow = 18 + (int)(System.currentTimeMillis() / 70 % 8);
+        g.setColor(0x39D9F2);
+        g.fillArc(tailX - glow, tailY - glow / 2, glow * 2, glow, 0, 360);
+        int leftPadX = xToPX(carX - 70 * cos / 1000 - 38 * sin / 1000, carY - 70 * sin / 1000 + 38 * cos / 1000);
+        int leftPadY = yToPX(carX - 70 * cos / 1000 - 38 * sin / 1000, carY - 70 * sin / 1000 + 38 * cos / 1000);
+        int rightPadX = xToPX(carX + 70 * cos / 1000 - 38 * sin / 1000, carY + 70 * sin / 1000 + 38 * cos / 1000);
+        int rightPadY = yToPX(carX + 70 * cos / 1000 - 38 * sin / 1000, carY + 70 * sin / 1000 + 38 * cos / 1000);
+        g.setColor(0x7AF3FF);
+        g.fillArc(leftPadX - 13, leftPadY - 8, 26, 16, 0, 360);
+        g.fillArc(rightPadX - 13, rightPadY - 8, 26, 16, 0, 360);
     }
 
     /**
@@ -1137,5 +1181,6 @@ public class GraphicsWorld extends World {
 
     public void moveBg(int dx) {
         bgXOffset = bgXOffset + dx;
+        endlessWorldShift -= dx;
     }
 }
