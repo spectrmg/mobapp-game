@@ -23,6 +23,7 @@ public class MenuCanvas extends GenericMenu {
             "Editor",
             "Records",
             "Settings",
+            "Cars",
             "Exit",
             ""
     };
@@ -215,7 +216,10 @@ public class MenuCanvas extends GenericMenu {
         if (selected == 6) { // Settings
             RootContainer.setRootUIComponent(new SettingsScreen());
         }
-        if (selected == 7) { // Exit
+        if (selected == 7) { // Cars
+            RootContainer.setRootUIComponent(new CarSelectionScreen());
+        }
+        if (selected == 8) { // Exit
             Platform.exit();
         }
     }

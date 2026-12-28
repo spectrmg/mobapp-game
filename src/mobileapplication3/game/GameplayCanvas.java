@@ -91,6 +91,11 @@ public class GameplayCanvas extends CanvasComponent {
     private int prevCarX, prevCarY;
     // motor state
     private boolean motorTurnedOn = false;
+    private boolean rocketBoostTurnedOn = false;
+    private boolean pointerBoostActive = false;
+    private static boolean rocketCarSelected = false;
+    private static boolean hoverCarSelected = false;
+    private boolean hoverLiftTurnedOn = false;
 
     // indicators
     private int flipIndicatorTimer = FLIP_INDICATOR_TIMER_MAX; // blink the counter after flip
@@ -737,7 +742,7 @@ public class GameplayCanvas extends CanvasComponent {
                 }
             } else {
                 // brake for two seconds after the motor is turned off
-                if (ticksMotorTurnedOff < 40 && !uninterestingDebug) {
+                if (!rocketBoostTurnedOn && ticksMotorTurnedOff < 40 && !uninterestingDebug) {
                     try {
                         if (world.carbody.angularVelocity2FX() > 0) {
                             world.carbody.applyTorque(2 * convertByTimestep(world.carbody.angularVelocity2FX()));
@@ -757,6 +762,23 @@ public class GameplayCanvas extends CanvasComponent {
                         Logger.log(ex);
                     }
                 }
+            }
+
+            // Independent rocket engine: works without normal drive and in air.
+            if (rocketCarSelected && rocketBoostTurnedOn) {
+                int boostPower = uninterestingDebug ? 420000 : 320000;
+                int boostX = Mathh.cos(carAngle - 15) * boostPower / 50;
+                int boostY = Mathh.sin(carAngle - 15) * boostPower / -50;
+                bufFXVector.xFX = convertByTimestep(boostX);
+                bufFXVector.yFX = convertByTimestep(boostY);
+                world.carbody.applyMomentum(bufFXVector);
+            }
+
+            if (hoverCarSelected && hoverLiftTurnedOn) {
+                int liftPower = 650000;
+                bufFXVector.xFX = 0;
+                bufFXVector.yFX = convertByTimestep(-liftPower);
+                world.carbody.applyMomentum(bufFXVector);
             }
 
             if (worldgen != null) {
@@ -1350,6 +1372,20 @@ public class GameplayCanvas extends CanvasComponent {
                 g.drawString("4x: MENU", scW / 2, y, centerAnchor);
             }
         }
+
+        if ((rocketCarSelected || hoverCarSelected) && !paused && !gameOver) {
+            int radius = Math.max(24, Math.min(scW, scH) / 12);
+            int cx = scW * 4 / 5;
+            int cy = scH * 3 / 5;
+            g.setColor((rocketBoostTurnedOn || hoverLiftTurnedOn) ? 0xFFF1A6 : 0xB83B20);
+            g.fillArc(cx - radius, cy - radius, radius * 2, radius * 2, 0, 360);
+            g.setColor((rocketBoostTurnedOn || hoverLiftTurnedOn) ? 0xF05A24 : 0xFFB52E);
+            g.fillArc(cx - radius * 3 / 4, cy - radius * 3 / 4,
+                    radius * 3 / 2, radius * 3 / 2, 0, 360);
+            g.setColor(0xFFFFFF);
+            g.setFont(smallfont);
+            g.drawString(rocketCarSelected ? "BOOST" : "LIFT", cx, cy, Graphics.HCENTER | Graphics.VCENTER);
+        }
     }
 
     private Font getButtonFont() {
@@ -1940,13 +1976,25 @@ public class GameplayCanvas extends CanvasComponent {
             restartTouched = true;
         }
 
-        handleDriveInput(true);
+        pointerBoostActive = (rocketCarSelected || hoverCarSelected) && isRocketBoostButtonHit(x, y);
+        rocketBoostTurnedOn = rocketCarSelected && pointerBoostActive;
+        hoverLiftTurnedOn = hoverCarSelected && pointerBoostActive;
+        // BOOST is independent from the full-screen drive input.
+        if (!pointerBoostActive) {
+            handleDriveInput(true);
+        }
 
         return true;
     }
     public boolean handlePointerDragged(int x, int y) {
         pointerX = x;
         pointerY = y;
+
+        // Keep a held auxiliary control active until the finger is released.
+        if (pointerBoostActive) {
+            rocketBoostTurnedOn = rocketCarSelected;
+            hoverLiftTurnedOn = hoverCarSelected;
+        }
 
         restartGestureStarted = isRestartGestureStarted();
 
@@ -1962,7 +2010,12 @@ public class GameplayCanvas extends CanvasComponent {
             Platform.vibrate(1);
         }
 
-        handleDriveInput(false);
+        if (!pointerBoostActive) {
+            handleDriveInput(false);
+        }
+        rocketBoostTurnedOn = false;
+        hoverLiftTurnedOn = false;
+        pointerBoostActive = false;
 
         pointerPressedX = pointerX = 0;
         pointerPressedY = pointerY = 0;
@@ -2025,6 +2078,46 @@ public class GameplayCanvas extends CanvasComponent {
 
     public int getPoints() {
         return points;
+    }
+
+    public boolean isMotorTurnedOn() {
+        return motorTurnedOn;
+    }
+
+    public static void setRocketCarSelected(boolean selected) {
+        rocketCarSelected = selected;
+        if (selected) hoverCarSelected = false;
+    }
+
+    public static boolean isRocketCarSelected() {
+        return rocketCarSelected;
+    }
+
+    public static void setHoverCarSelected(boolean selected) {
+        hoverCarSelected = selected;
+        if (selected) rocketCarSelected = false;
+    }
+
+    public static boolean isHoverCarSelected() {
+        return hoverCarSelected;
+    }
+
+    public boolean isRocketBoostTurnedOn() {
+        return rocketBoostTurnedOn;
+    }
+
+    public boolean isHoverLiftTurnedOn() {
+        return hoverLiftTurnedOn;
+    }
+
+    private boolean isRocketBoostButtonHit(int x, int y) {
+        int cx = scW * 4 / 5;
+        int cy = scH * 3 / 5;
+        int radius = Math.max(24, Math.min(scW, scH) / 12);
+        radius = radius * 3 / 2;
+        int dx = x - cx;
+        int dy = y - cy;
+        return dx * dx + dy * dy <= radius * radius;
     }
 
     public void setPoints(int points) {
