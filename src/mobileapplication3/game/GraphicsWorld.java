@@ -698,6 +698,7 @@ public class GraphicsWorld extends World {
             drawHoverCarDetails(g);
         }
         drawRocketBoost(g);
+        drawHoverLift(g);
         if (game == null || !game.isHoverCarSelected()) {
             drawWheel(g, leftWheel);
             drawWheel(g, rightWheel);
@@ -733,6 +734,27 @@ public class GraphicsWorld extends World {
         g.setColor(0x7AF3FF);
         g.fillArc(leftPadX - 13, leftPadY - 8, 26, 16, 0, 360);
         g.fillArc(rightPadX - 13, rightPadY - 8, 26, 16, 0, 360);
+    }
+
+    /** Visible lift jets while the hovercraft's separate LIFT control is held. */
+    private void drawHoverLift(Graphics g) {
+        if (game == null || !game.isHoverCarSelected() || !game.isHoverLiftTurnedOn() || carbody == null) {
+            return;
+        }
+        int angle = FXUtil.angleInDegrees2FX(carbody.rotation2FX());
+        int cos = Mathh.cos(angle);
+        int sin = Mathh.sin(angle);
+        int flicker = 28 + (int) (System.currentTimeMillis() / 45 % 18);
+        for (int side = -1; side <= 1; side += 2) {
+            int wx = carX - 70 * cos / 1000 - side * 38 * sin / 1000;
+            int wy = carY - 70 * sin / 1000 + side * 38 * cos / 1000;
+            int sx = xToPX(wx, wy);
+            int sy = yToPX(wx, wy);
+            g.setColor(0x36BFD8);
+            g.fillTriangle(sx - 8, sy + 2, sx + 8, sy + 2, sx, sy + flicker);
+            g.setColor(0xD9FFFF);
+            g.fillTriangle(sx - 3, sy + 2, sx + 3, sy + 2, sx, sy + flicker * 2 / 3);
+        }
     }
 
     /**
