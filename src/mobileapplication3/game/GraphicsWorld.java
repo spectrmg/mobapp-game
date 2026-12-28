@@ -414,6 +414,7 @@ public class GraphicsWorld extends World {
     private static Image endlessBackgroundAtlas;
     private static Image endlessBackground;
     private static int endlessBackgroundIndex = -1;
+    private static int endlessBackgroundTileWidth = -1;
     private static int endlessBackgroundWidth = -1;
     private static int endlessBackgroundHeight = -1;
     private final int[] rocketCarScreenX = new int[6];
@@ -464,12 +465,13 @@ public class GraphicsWorld extends World {
                 Image tile = Image.createRGBImage(pixels, tileSourceWidth, tileSourceHeight, false);
                 int tileWidth = Math.max(scWidth * 2, scHeight * 3);
                 endlessBackground = tile.scale(tileWidth, scHeight);
+                endlessBackgroundTileWidth = tileWidth;
                 endlessBackgroundIndex = imageIndex;
                 endlessBackgroundWidth = scWidth;
                 endlessBackgroundHeight = scHeight;
             }
             if (endlessBackground != null) {
-                int tileWidth = endlessBackground.getWidth();
+                int tileWidth = endlessBackgroundTileWidth;
                 long travelled = (long) carX + endlessWorldShift - endlessBackgroundStartX;
                 int scroll = (int) ((Math.max(0L, travelled) / 12L) % Math.max(1, tileWidth));
                 g.drawImage(endlessBackground, -scroll, 0, Graphics.TOP | Graphics.LEFT);

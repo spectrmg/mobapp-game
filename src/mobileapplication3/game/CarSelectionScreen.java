@@ -24,6 +24,7 @@ public class CarSelectionScreen extends GenericMenu {
     void selectPressed() {
         if (selected == 1) {
             GameplayCanvas.setRocketCarSelected(false);
+            GameplayCanvas.setHoverCarSelected(false);
         } else if (selected == 2) {
             GameplayCanvas.setRocketCarSelected(true);
             GameplayCanvas.setHoverCarSelected(false);
