@@ -431,6 +431,10 @@ public class GraphicsWorld extends World {
         "/biomes/city-tile.jpg", "/biomes/snow-tile.jpg",
         "/biomes/forest-tile.jpg", "/biomes/volcano-tile.jpg"
     };
+    private static final String[] BIOME_HD_IMAGES = {
+        "/biomes/city-hd.jpg", "/biomes/snow-hd.jpg",
+        "/biomes/forest-hd.jpg", "/biomes/volcano-hd.jpg"
+    };
     private volatile Image biomeImage;
     private volatile int imageRequest;
     private int requestedBiome = -1;
@@ -445,15 +449,9 @@ public class GraphicsWorld extends World {
         new Thread(new Runnable() {
             public void run() {
                 try {
-                    Image image = Image.createImage(BIOME_IMAGES[biome]);
-                    if (image == null) return;
-                    // Keep the original aspect ratio. Scaling runs only on this
-                    // loader thread and never in the render loop.
-                    int targetHeight = Math.min(1080, Math.max(540, height));
-                    if (image.getHeight() != targetHeight) {
-                        int width = image.getWidth() * targetHeight / image.getHeight();
-                        image = image.scale(width, targetHeight);
-                    }
+                    // Both sizes are prepared offline. Avoid software scaling
+                    // and its large temporary pixel arrays on mobile devices.
+                    Image image = Image.createImage((height > 540 ? BIOME_HD_IMAGES : BIOME_IMAGES)[biome]);
                     if (request == imageRequest && image != null) biomeImage = image;
                 } catch (Exception ex) {
                     Logger.log(ex);
@@ -473,7 +471,8 @@ public class GraphicsWorld extends World {
         }
         Image image = biomeImage;
         if (image == null) {
-            drawProceduralBiomeBackground(g);
+            g.setColor(BIOME_PALETTES[biome * 2][0]);
+            g.fillRect(0, 0, scWidth, scHeight);
             return;
         }
         int width = image.getWidth();
@@ -481,6 +480,11 @@ public class GraphicsWorld extends World {
         if (width <= 0 || height <= 0) return;
         int shift = positiveModulo(getBiomeDistance() / 12L, width);
         int y = (scHeight - height) / 2;
+        if (y > 0) {
+            g.setColor(BIOME_PALETTES[biome * 2][0]);
+            g.fillRect(0, 0, scWidth, y);
+            g.fillRect(0, y + height, scWidth, scHeight - y - height);
+        }
         for (int x = -shift; x < scWidth; x += width) {
             g.drawImage(image, x, y, Graphics.TOP | Graphics.LEFT);
         }
