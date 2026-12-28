@@ -415,6 +415,7 @@ public class GraphicsWorld extends World {
     private static Image endlessBackground;
     private static int endlessBackgroundIndex = -1;
     private static int endlessBackgroundTileWidth = -1;
+    private static int endlessBackgroundTileWidth = -1;
     private static int endlessBackgroundWidth = -1;
     private static int endlessBackgroundHeight = -1;
     private final int[] rocketCarScreenX = new int[6];
@@ -453,22 +454,49 @@ public class GraphicsWorld extends World {
             if (endlessBackgroundAtlas == null) {
                 endlessBackgroundAtlas = Image.createImage("/biome_atlas.jpg");
             }
-            if (endlessBackgroundAtlas != null &&
-                    (endlessBackground == null || endlessBackgroundIndex != imageIndex ||
-                     endlessBackgroundWidth != scWidth || endlessBackgroundHeight != scHeight)) {
-                int tileSourceWidth = 256;
-                int tileSourceHeight = 84;
-                int[] pixels = new int[tileSourceWidth * tileSourceHeight];
-                endlessBackgroundAtlas.getRGB(pixels, 0, tileSourceWidth,
-                        (imageIndex % 2) * tileSourceWidth, (imageIndex / 2) * tileSourceHeight,
-                        tileSourceWidth, tileSourceHeight);
-                Image tile = Image.createRGBImage(pixels, tileSourceWidth, tileSourceHeight, false);
-                int tileWidth = Math.max(scWidth * 2, scHeight * 3);
-                endlessBackground = tile.scale(tileWidth, scHeight);
-                endlessBackgroundTileWidth = tileWidth;
-                endlessBackgroundIndex = imageIndex;
-                endlessBackgroundWidth = scWidth;
-                endlessBackgroundHeight = scHeight;
+            if (endlessBackgroundAtlas != null) {
+                int transitionProgress = Math.max(0, game.getPoints()) % 50;
+                int fromIndex = imageIndex;
+                int toIndex = imageIndex;
+                int blend = 255;
+                if (phase > 0 && transitionProgress < 5) {
+                    int previousPhase = phase - 1;
+                    fromIndex = (previousPhase / 2) % 4 * 2 + ((previousPhase % 2 == 1) ? 1 : 0);
+                    blend = (transitionProgress + 5) * 255 / 10;
+                } else if (transitionProgress >= 45) {
+                    int nextPhase = phase + 1;
+                    toIndex = (nextPhase / 2) % 4 * 2 + ((nextPhase % 2 == 1) ? 1 : 0);
+                    blend = (transitionProgress - 45) * 255 / 10;
+                }
+                int cacheKey = fromIndex * 100000 + toIndex * 1000 + blend;
+                if (endlessBackground == null || endlessBackgroundIndex != cacheKey ||
+                        endlessBackgroundWidth != scWidth || endlessBackgroundHeight != scHeight) {
+                    int tileSourceWidth = 256;
+                    int tileSourceHeight = 84;
+                    int[] fromPixels = new int[tileSourceWidth * tileSourceHeight];
+                    int[] toPixels = new int[tileSourceWidth * tileSourceHeight];
+                    endlessBackgroundAtlas.getRGB(fromPixels, 0, tileSourceWidth,
+                            (fromIndex % 2) * tileSourceWidth, (fromIndex / 2) * tileSourceHeight,
+                            tileSourceWidth, tileSourceHeight);
+                    endlessBackgroundAtlas.getRGB(toPixels, 0, tileSourceWidth,
+                            (toIndex % 2) * tileSourceWidth, (toIndex / 2) * tileSourceHeight,
+                            tileSourceWidth, tileSourceHeight);
+                    int[] pixels = new int[fromPixels.length];
+                    for (int i = 0; i < pixels.length; i++) {
+                        int colorA = fromPixels[i], colorB = toPixels[i];
+                        int red = (((colorA >> 16) & 255) * (255 - blend) + ((colorB >> 16) & 255) * blend) / 255;
+                        int green = (((colorA >> 8) & 255) * (255 - blend) + ((colorB >> 8) & 255) * blend) / 255;
+                        int blue = ((colorA & 255) * (255 - blend) + (colorB & 255) * blend) / 255;
+                        pixels[i] = (red << 16) | (green << 8) | blue;
+                    }
+                    Image tile = Image.createRGBImage(pixels, tileSourceWidth, tileSourceHeight, false);
+                    int tileWidth = Math.max(scWidth * 2, scHeight * 3);
+                    endlessBackground = tile.scale(tileWidth, scHeight);
+                    endlessBackgroundTileWidth = tileWidth;
+                    endlessBackgroundIndex = cacheKey;
+                    endlessBackgroundWidth = scWidth;
+                    endlessBackgroundHeight = scHeight;
+                }
             }
             if (endlessBackground != null) {
                 int tileWidth = endlessBackgroundTileWidth;
