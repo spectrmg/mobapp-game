@@ -211,6 +211,7 @@ public class GraphicsWorld extends World {
 
         bgXOffset = spawnX;
         endlessWorldShift = 0;
+        biomeOriginX = spawnX;
     }
 
     public void destroyCar() {
@@ -406,6 +407,7 @@ public class GraphicsWorld extends World {
     }
 
     private long endlessWorldShift = 0;
+    private int biomeOriginX;
 
     private static final int[][] BIOME_PALETTES = {
         {0x385BA6, 0xF3A4BD, 0x665995, 0x49477C, 0x302E57, 0xFFD482},
@@ -426,45 +428,61 @@ public class GraphicsWorld extends World {
     }
 
     private static final String[] BIOME_IMAGES = {
-        "/biomes/city.png", "/biomes/snow.png", "/biomes/forest.png", "/biomes/volcano.png"
+        "/biomes/city-tile.jpg", "/biomes/snow-tile.jpg",
+        "/biomes/forest-tile.jpg", "/biomes/volcano-tile.jpg"
     };
-    private Image biomeImage;
-    private int cachedBiome = -1;
-    private int cachedWidth = -1;
-    private int cachedHeight = -1;
+    private volatile Image biomeImage;
+    private volatile int imageRequest;
+    private int requestedBiome = -1;
+    private int requestedHeight = -1;
+
+    public long getBiomeDistance() {
+        return Math.max(0L, (long) carX + endlessWorldShift - biomeOriginX);
+    }
+
+    private void requestBiomeImage(final int biome, final int height) {
+        final int request = ++imageRequest;
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    Image image = Image.createImage(BIOME_IMAGES[biome]);
+                    if (image == null) return;
+                    // Keep the original aspect ratio. Scaling runs only on this
+                    // loader thread and never in the render loop.
+                    int targetHeight = Math.min(1080, Math.max(540, height));
+                    if (image.getHeight() != targetHeight) {
+                        int width = image.getWidth() * targetHeight / image.getHeight();
+                        image = image.scale(width, targetHeight);
+                    }
+                    if (request == imageRequest && image != null) biomeImage = image;
+                } catch (Exception ex) {
+                    Logger.log(ex);
+                } catch (OutOfMemoryError ex) {
+                    Logger.log("Not enough memory for biome image");
+                }
+            }
+        }, "biome loader").start();
+    }
 
     private void drawEndlessBiomeBackground(Graphics g) {
         int biome = (game.getBiomePhase() / 2) % 4;
-        if (cachedBiome != biome || cachedWidth != scWidth || cachedHeight != scHeight) {
-            biomeImage = null;
-            cachedBiome = biome;
-            cachedWidth = scWidth;
-            cachedHeight = scHeight;
-            try {
-                Image source = Image.createImage(BIOME_IMAGES[biome]);
-                if (source != null) {
-                    biomeImage = source.getWidth() == scWidth && source.getHeight() == scHeight
-                            ? source : source.scale(scWidth, scHeight);
-                }
-            } catch (Exception ex) {
-                Logger.log(ex);
-            } catch (OutOfMemoryError ex) {
-                Logger.log("Not enough memory for biome image");
-            }
+        if (requestedBiome != biome || requestedHeight != scHeight) {
+            requestedBiome = biome;
+            requestedHeight = scHeight;
+            requestBiomeImage(biome, scHeight);
         }
-        if (biomeImage == null) {
+        Image image = biomeImage;
+        if (image == null) {
             drawProceduralBiomeBackground(g);
             return;
         }
-        g.drawImage(biomeImage, 0, 0, Graphics.TOP | Graphics.LEFT);
-        // Sparse pixel motes behind the track, with no per-frame allocations.
-        long drift = System.currentTimeMillis() / 90L + ((long) carX + endlessWorldShift) / 18L;
-        g.setColor(biome == 3 ? 0xFFB65E : (biome == 0 ? 0x71E7FF : 0xE3F5FF));
-        int size = Math.max(1, Math.min(scWidth, scHeight) / 400);
-        for (int i = 0; i < 16; i++) {
-            int x = positiveModulo(i * 137L - drift * (1 + i % 3), Math.max(1, scWidth));
-            int y = positiveModulo(i * 73L + 29, Math.max(1, scHeight * 3 / 5));
-            g.fillRect(x, y, size * (1 + i % 2), size);
+        int width = image.getWidth();
+        int height = image.getHeight();
+        if (width <= 0 || height <= 0) return;
+        int shift = positiveModulo(getBiomeDistance() / 12L, width);
+        int y = (scHeight - height) / 2;
+        for (int x = -shift; x < scWidth; x += width) {
+            g.drawImage(image, x, y, Graphics.TOP | Graphics.LEFT);
         }
     }
 

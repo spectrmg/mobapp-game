@@ -2083,7 +2083,8 @@ public class GameplayCanvas extends CanvasComponent {
     }
 
     public int getBiomePhase() {
-        return (startingBiomePhase + Math.max(0, points) / 50 % 8) % 8;
+        long distance = world == null ? 0L : world.getBiomeDistance();
+        return ((startingBiomePhase / 2 + (int) (distance / 12000L % 4)) % 4) * 2;
     }
 
     public int getPoints() {
