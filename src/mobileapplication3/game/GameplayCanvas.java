@@ -139,6 +139,7 @@ public class GameplayCanvas extends CanvasComponent {
 
     // counters
     private int points = 0;
+    private int startingBiomePhase = 0;
     private boolean countPoints = true;
     private int damage;
     private int timeStuck = 0;
@@ -264,6 +265,7 @@ public class GameplayCanvas extends CanvasComponent {
     private void loadSettingsAndWorld() {
         try {
             log("loading...");
+            if (gameMode == GAME_MODE_ENDLESS) startingBiomePhase = MobappGameSettings.getLastBiomePhase();
             timeFlying = 10;
 
             wasPaused = true;
@@ -1645,6 +1647,9 @@ public class GameplayCanvas extends CanvasComponent {
             return;
         }
         gameOver = true;
+        if (gameMode == GAME_MODE_ENDLESS && countPoints) {
+            MobappGameSettings.saveLastBiomePhase(getBiomePhase());
+        }
 
         motorTurnedOn = false;
         world.destroyCar();
@@ -1853,6 +1858,7 @@ public class GameplayCanvas extends CanvasComponent {
         if (level != null) {
             loadLevel(level);
         }
+        if (gameMode == GAME_MODE_ENDLESS) startingBiomePhase = MobappGameSettings.getLastBiomePhase();
         setPoints(0);
         damage = 0;
         gameOver = false;
@@ -2075,6 +2081,10 @@ public class GameplayCanvas extends CanvasComponent {
 
     public boolean canBeFocused() {
         return true;
+    }
+
+    public int getBiomePhase() {
+        return (startingBiomePhase + Math.max(0, points) / 50 % 8) % 8;
     }
 
     public int getPoints() {
