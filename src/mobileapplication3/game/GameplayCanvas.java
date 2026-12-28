@@ -95,7 +95,6 @@ public class GameplayCanvas extends CanvasComponent {
     private boolean pointerBoostActive = false;
     private static boolean rocketCarSelected = false;
     private static boolean hoverCarSelected = false;
-    private static boolean rallyCarSelected = false;
     private boolean hoverLiftTurnedOn = false;
 
     // indicators
@@ -2097,7 +2096,7 @@ public class GameplayCanvas extends CanvasComponent {
 
     public static void setRocketCarSelected(boolean selected) {
         rocketCarSelected = selected;
-        if (selected) { hoverCarSelected = false; rallyCarSelected = false; }
+        if (selected) hoverCarSelected = false;
     }
 
     public static boolean isRocketCarSelected() {
@@ -2106,23 +2105,11 @@ public class GameplayCanvas extends CanvasComponent {
 
     public static void setHoverCarSelected(boolean selected) {
         hoverCarSelected = selected;
-        if (selected) { rocketCarSelected = false; rallyCarSelected = false; }
+        if (selected) rocketCarSelected = false;
     }
 
     public static boolean isHoverCarSelected() {
         return hoverCarSelected;
-    }
-
-    public static void setRallyCarSelected(boolean selected) {
-        rallyCarSelected = selected;
-        if (selected) {
-            rocketCarSelected = false;
-            hoverCarSelected = false;
-        }
-    }
-
-    public static boolean isRallyCarSelected() {
-        return rallyCarSelected;
     }
 
     public boolean isRocketBoostTurnedOn() {

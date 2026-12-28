@@ -425,7 +425,50 @@ public class GraphicsWorld extends World {
         return (r << 16) | (green << 8) | blue;
     }
 
+    private static final String[] BIOME_IMAGES = {
+        "/biomes/city.png", "/biomes/snow.png", "/biomes/forest.png", "/biomes/volcano.png"
+    };
+    private Image biomeImage;
+    private int cachedBiome = -1;
+    private int cachedWidth = -1;
+    private int cachedHeight = -1;
+
     private void drawEndlessBiomeBackground(Graphics g) {
+        int biome = (game.getBiomePhase() / 2) % 4;
+        if (cachedBiome != biome || cachedWidth != scWidth || cachedHeight != scHeight) {
+            biomeImage = null;
+            cachedBiome = biome;
+            cachedWidth = scWidth;
+            cachedHeight = scHeight;
+            try {
+                Image source = Image.createImage(BIOME_IMAGES[biome]);
+                if (source != null) {
+                    biomeImage = source.getWidth() == scWidth && source.getHeight() == scHeight
+                            ? source : source.scale(scWidth, scHeight);
+                }
+            } catch (Exception ex) {
+                Logger.log(ex);
+            } catch (OutOfMemoryError ex) {
+                Logger.log("Not enough memory for biome image");
+            }
+        }
+        if (biomeImage == null) {
+            drawProceduralBiomeBackground(g);
+            return;
+        }
+        g.drawImage(biomeImage, 0, 0, Graphics.TOP | Graphics.LEFT);
+        // Sparse pixel motes behind the track, with no per-frame allocations.
+        long drift = System.currentTimeMillis() / 90L + ((long) carX + endlessWorldShift) / 18L;
+        g.setColor(biome == 3 ? 0xFFB65E : (biome == 0 ? 0x71E7FF : 0xE3F5FF));
+        int size = Math.max(1, Math.min(scWidth, scHeight) / 400);
+        for (int i = 0; i < 16; i++) {
+            int x = positiveModulo(i * 137L - drift * (1 + i % 3), Math.max(1, scWidth));
+            int y = positiveModulo(i * 73L + 29, Math.max(1, scHeight * 3 / 5));
+            g.fillRect(x, y, size * (1 + i % 2), size);
+        }
+    }
+
+    private void drawProceduralBiomeBackground(Graphics g) {
         int phase = game.getBiomePhase();
         int biome = (phase / 2) % 4;
         boolean night = (phase % 2) == 1;
@@ -618,7 +661,7 @@ public class GraphicsWorld extends World {
                 continue;
             }
             if (b != leftWheel && b != rightWheel && !(b == carbody && game != null &&
-                    (game.isRocketCarSelected() || game.isHoverCarSelected() || game.isRallyCarSelected()))) {
+                    (game.isRocketCarSelected() || game.isHoverCarSelected()))) {
                 drawBody(g, b);
             }
         }
@@ -729,8 +772,6 @@ public class GraphicsWorld extends World {
     private static final int[] HOVER_SHELL = {-128, 0, -88, -27, 55, -24, 130, 0, 55, 24, -88, 27};
     private static final int[] CANOPY = {-5, -14, 34, -18, 70, -5, 35, 4};
     private static final int[] REAR_POD = {-140, -11, -110, -11, -100, 0, -110, 11, -140, 11};
-    private static final int[] RALLY_SHELL = {-118, 14, -116, -14, -68, -18, -42, -39, 30, -39, 65, -18, 125, -7, 126, 14};
-    private static final int[] RALLY_WINDOW = {-37, -34, 25, -34, 49, -19, -47, -19};
     private static final int[] HOVER_PAD = {-28, -8, 17, -8, 28, 0, 17, 8, -28, 8};
 
     private void projectVehiclePoint(int x, int y, int index) {
@@ -794,20 +835,6 @@ public class GraphicsWorld extends World {
                 vehicleTriangle(g, 0x74F2FF, -98, 24, -49, 24, -74, 29);
                 vehicleTriangle(g, 0x74F2FF, 50, 24, 99, 24, 74, 29);
             }
-        }
-        if (game != null && game.isRallyCarSelected() && carbody != null) {
-            int angle = FXUtil.angleInDegrees2FX(carbody.rotation2FX());
-            vehicleCos = Mathh.cos(angle);
-            vehicleSin = Mathh.sin(angle);
-            vehiclePolygon(g, 0x563275, RALLY_SHELL, 0, 0);
-            vehicleTriangle(g, 0xA65DE0, -113, -12, 63, -16, 122, -6);
-            vehicleTriangle(g, 0x8545B5, -113, -12, 122, -6, -115, 11);
-            vehiclePolygon(g, 0x173A52, RALLY_WINDOW, 0, 0);
-            vehicleTriangle(g, 0x83CFE5, -31, -31, 16, -31, -35, -23);
-            vehicleTriangle(g, 0xF9E65B, 49, -15, 80, -12, 105, -6);
-            vehicleTriangle(g, 0xF9E65B, -105, -18, -95, -18, -84, 8);
-            vehicleTriangle(g, 0x49305F, -112, -15, -106, -15, -110, -30);
-            vehicleTriangle(g, 0xF9E65B, -129, -33, -91, -33, -96, -28);
         }
         if (!hover) {
             drawWheel(g, leftWheel);
@@ -892,9 +919,40 @@ public class GraphicsWorld extends World {
         }
     }
 
+    private boolean useRoadOutline() {
+        return WorldGen.isEnabled && game != null && !DebugMenu.isDebugEnabled && !DebugMenu.whatTheGame;
+    }
+
+    private void drawRoadPolyline(Graphics g, int count) {
+        if (useRoadOutline()) {
+            g.setColor(0x11182D);
+            g.drawPolyline(polylineXBuf, polylineYBuf, count, THICKNESS_LANDSCAPE + 16, zoomOut, betterGraphics, true, true);
+            g.setColor(0xFFD477);
+        }
+        g.drawPolyline(polylineXBuf, polylineYBuf, count, THICKNESS_LANDSCAPE, zoomOut, betterGraphics, true, true);
+    }
+
+    private void drawRoadLine(Graphics g, int x1, int y1, int x2, int y2) {
+        if (useRoadOutline()) {
+            g.setColor(0x11182D);
+            drawLine(g, x1, y1, x2, y2, THICKNESS_LANDSCAPE + 16);
+            g.setColor(0xFFD477);
+        }
+        drawLine(g, x1, y1, x2, y2, THICKNESS_LANDSCAPE);
+    }
+
+    private void drawRoadArc(Graphics g, int x, int y, int width, int height, int start, int arc) {
+        if (useRoadOutline()) {
+            g.setColor(0x11182D);
+            g.drawArc(x, y, width, height, start, arc, THICKNESS_LANDSCAPE + 16, zoomOut, betterGraphics, true, true);
+            g.setColor(0xFFD477);
+        }
+        g.drawArc(x, y, width, height, start, arc, THICKNESS_LANDSCAPE, zoomOut, betterGraphics, true, true);
+    }
+
     private void flushLandscapePolyline(Graphics g, int pointsCount) {
         if (!DebugMenu.whatTheGame) {
-            g.drawPolyline(polylineXBuf, polylineYBuf, pointsCount, THICKNESS_LANDSCAPE, zoomOut, betterGraphics, true, true);
+            drawRoadPolyline(g, pointsCount);
         } else {
             for (int i = 0; i < pointsCount - 1; i++) {
                 drawGroundLine(g, polylineXBuf[i], polylineYBuf[i], polylineXBuf[i + 1], polylineYBuf[i + 1], THICKNESS_LANDSCAPE);
@@ -947,7 +1005,7 @@ public class GraphicsWorld extends World {
                         int y1 = structureData[c++];
                         int x2 = structureData[c++];
                         int y2 = structureData[c++];
-                        drawLine(g, xToPX(x1, y1), yToPX(x1, y1), xToPX(x2, y2), yToPX(x2, y2), THICKNESS_LANDSCAPE);
+                        drawRoadLine(g, xToPX(x1, y1), yToPX(x1, y1), xToPX(x2, y2), yToPX(x2, y2));
                         break;
                     case ElementPlacer.DRAWING_DATA_ID_PATH: {
                         int pointsCount = structureData[c++];
@@ -958,14 +1016,14 @@ public class GraphicsWorld extends World {
                             polylineXBuf[j] = xToPX(x, y);
                             polylineYBuf[j] = yToPX(x, y);
                         }
-                        g.drawPolyline(polylineXBuf, polylineYBuf, pointsCount, THICKNESS_LANDSCAPE, zoomOut, betterGraphics, true, true);
+                        drawRoadPolyline(g, pointsCount);
                         break;
                     }
                     case ElementPlacer.DRAWING_DATA_ID_CIRCLE: {
                         int x = structureData[c++];
                         int y = structureData[c++];
                         int r = structureData[c++];
-                        g.drawArc(xToPX(x - r, y - r), yToPX(x - r, y - r), r * 2 * 1000 / zoomOut, r * 2 * 1000 / zoomOut, 0, 360, THICKNESS_LANDSCAPE, zoomOut, betterGraphics, true, true);
+                        drawRoadArc(g, xToPX(x - r, y - r), yToPX(x - r, y - r), r * 2 * 1000 / zoomOut, r * 2 * 1000 / zoomOut, 0, 360);
                         break;
                     }
                     case ElementPlacer.DRAWING_DATA_ID_ARC: {
@@ -987,7 +1045,7 @@ public class GraphicsWorld extends World {
                         }
                         int cX = x - r * kx / 100;
                         int cY = y - r * ky / 100;
-                        g.drawArc(xToPX(cX, cY), yToPX(cX, cY), r*2 * kx * 10 / zoomOut, r*2 * ky * 10 / zoomOut, startAngle, arcAngle, THICKNESS_LANDSCAPE, zoomOut, betterGraphics, true, true);
+                        drawRoadArc(g, xToPX(cX, cY), yToPX(cX, cY), r*2 * kx * 10 / zoomOut, r*2 * ky * 10 / zoomOut, startAngle, arcAngle);
                         break;
                     }
                 }

@@ -52,6 +52,7 @@ android {
     }
 
     sourceSets {
+        main.assets.srcDirs += '../../res'
         main.java.srcDirs += '../../src'
         main.java.srcDirs += '../../lib/mobapp-platform-android/src'
         main.java.srcDirs += '../../lib/mobapp-framework/src'

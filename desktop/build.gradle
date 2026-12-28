@@ -31,6 +31,7 @@ dependencies {
 
 sourceSets {
     main {
+        resources.srcDirs += '../res'
         java {
             srcDirs += '../src'
             srcDirs += '../lib/mobapp-platform-desktop/src'
