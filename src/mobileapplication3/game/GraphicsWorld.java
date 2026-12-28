@@ -408,8 +408,8 @@ public class GraphicsWorld extends World {
     private long endlessWorldShift = 0;
 
     private static final int[][] BIOME_PALETTES = {
-        {0x4EA5E5, 0xF6C27E, 0xB97966, 0xD18B61, 0xE9A45E, 0xFFD18A},
-        {0x111B3A, 0x28345C, 0x34365A, 0x4A405B, 0x3A3448, 0xE8B9A0},
+        {0x385BA6, 0xF3A4BD, 0x665995, 0x49477C, 0x302E57, 0xFFD482},
+        {0x101333, 0x442B69, 0x38315D, 0x39315F, 0x252247, 0x57E4FF},
         {0x5CA7D4, 0xDDF4F6, 0x719DB4, 0xA8D3DF, 0xD9EFF0, 0xFFFFFF},
         {0x101D3B, 0x263A60, 0x263B5B, 0x344F70, 0x263D56, 0x89B8E8},
         {0x6EB5CE, 0xD9E8B8, 0x668A72, 0x477B55, 0x285F3F, 0xA9D68B},
@@ -426,7 +426,7 @@ public class GraphicsWorld extends World {
     }
 
     private void drawEndlessBiomeBackground(Graphics g) {
-        int phase = Math.max(0, game.getPoints()) / 50;
+        int phase = game.getBiomePhase();
         int biome = (phase / 2) % 4;
         boolean night = (phase % 2) == 1;
         int[] palette = BIOME_PALETTES[phase % BIOME_PALETTES.length];
@@ -494,12 +494,18 @@ public class GraphicsWorld extends World {
         int segment = Math.max(150, scWidth / 3);
         long farTravel = distance / 12L;
         int farShift = (int) (farTravel % segment);
-        int midShift = (int) (distance / 5L % segment);
+        long midTravel = distance / 5L;
+        int midShift = (int) (midTravel % segment);
         for (int i = -1; i <= scWidth / segment + 2; i++) {
             int x = i * segment - farShift;
             int base = scHeight * 3 / 5;
             g.setColor(farColor);
-            if (biome == 1) {
+            if (biome == 0) {
+                int variant = positiveModulo(farTravel / segment + i, 4);
+                int top = base - scHeight / 5 - variant * scHeight / 30;
+                g.fillRect(x, top, segment * 3 / 4, base - top);
+                g.fillRect(x + segment * 3 / 4, top + scHeight / 15, segment / 4, base - top);
+            } else if (biome == 1) {
                 int peak = scHeight / 5 + positiveModulo(farTravel / segment + i, 2) * scHeight / 12;
                 g.fillTriangle(x, base, x + segment / 2, peak, x + segment, base);
                 g.setColor(accent);
@@ -516,10 +522,12 @@ public class GraphicsWorld extends World {
             int base = scHeight * 3 / 4;
             g.setColor(midColor);
             if (biome == 0) {
-                g.fillRect(x + segment / 5, base - scHeight / 7, segment * 3 / 5, scHeight / 7);
-                g.fillTriangle(x + segment / 5, base - scHeight / 7, x + segment / 4, base - scHeight / 4, x + segment * 4 / 5, base - scHeight / 7);
-                g.setColor(accent);
-                g.drawLine(x + segment / 4, base - scHeight / 7, x + segment * 3 / 4, base - scHeight / 7);
+                drawCityBuilding(g, x + segment / 12, base, segment / 3,
+                        scHeight / 5 + positiveModulo(midTravel / segment + i, 3) * scHeight / 24,
+                        midColor, accent, night);
+                drawCityBuilding(g, x + segment / 2, base, segment * 2 / 5,
+                        scHeight / 4 + positiveModulo(midTravel / segment + i + 1, 3) * scHeight / 25,
+                        midColor, accent, night);
             } else if (biome == 1) {
                 g.fillTriangle(x, base, x + segment / 2, base - scHeight / 5, x + segment, base);
                 g.setColor(accent);
@@ -541,10 +549,11 @@ public class GraphicsWorld extends World {
             int x = i * (segment / 2) - nearShift;
             int base = scHeight * 4 / 5;
             if (biome == 0) {
-                g.setColor(night ? 0x31594A : 0x347A4D);
-                int h = scHeight / 5 + positiveModulo(nearTravel / nearSpacing + i, 3) * scHeight / 24;
-                g.fillRect(x + segment / 4, base - h, Math.max(5, segment / 35), h);
-                g.fillArc(x + segment / 4 - segment / 20, base - h / 2, segment / 10, segment / 9, 0, 360);
+                int h = scHeight / 14 + positiveModulo(nearTravel / nearSpacing + i, 3) * scHeight / 35;
+                g.setColor(nearColor);
+                g.fillRect(x, base - h, nearSpacing + 1, h);
+                g.setColor(accent);
+                g.fillRect(x + nearSpacing / 8, base - h + 3, nearSpacing * 3 / 4, Math.max(1, scHeight / 150));
             } else if (biome == 1) {
                 g.setColor(nearColor);
                 g.fillTriangle(x, base, x + segment / 5, base - scHeight / 8, x + segment * 2 / 5, base);
@@ -556,6 +565,25 @@ public class GraphicsWorld extends World {
                 g.fillArc(x, base - scHeight / 9, segment / 4, scHeight / 5, 0, 360);
                 g.setColor(accent);
                 g.drawLine(x + segment / 8, base - scHeight / 12, x + segment / 7, base - scHeight / 24);
+            }
+        }
+    }
+
+    private void drawCityBuilding(Graphics g, int x, int base, int width, int height,
+                                  int color, int light, boolean night) {
+        int top = base - height;
+        g.setColor(color);
+        g.fillRect(x, top, width, height);
+        g.fillRect(x + width / 4, top - Math.max(2, height / 16), width / 2, Math.max(2, height / 16));
+        g.setColor(night ? light : 0xE8B8CB);
+        int stepX = Math.max(5, width / 4);
+        int stepY = Math.max(6, height / 7);
+        for (int row = 1; row < 7; row++) {
+            for (int col = 1; col < 4; col++) {
+                if ((row + col) % 4 != 0) {
+                    g.fillRect(x + col * stepX - stepX / 2, top + row * stepY,
+                            Math.max(2, stepX / 3), Math.max(2, stepY / 3));
+                }
             }
         }
     }
