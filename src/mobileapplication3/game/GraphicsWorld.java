@@ -414,6 +414,8 @@ public class GraphicsWorld extends World {
     private static int endlessBackgroundIndex = -1;
     private static int endlessBackgroundWidth = -1;
     private static int endlessBackgroundHeight = -1;
+    private final int[] rocketCarScreenX = new int[6];
+    private final int[] rocketCarScreenY = new int[6];
 
     private void drawEndlessBiomeBackground(Graphics g) {
         int phase = Math.max(0, game.getPoints()) / 50;
@@ -665,8 +667,8 @@ public class GraphicsWorld extends World {
         // A pointed orange rocket-racer shell, drawn over the standard chassis.
         int[] localX = {-112, -78, 72, 128, 72, -78};
         int[] localY = {0, -25, -20, 0, 20, 25};
-        int[] px = new int[localX.length];
-        int[] py = new int[localY.length];
+        int[] px = rocketCarScreenX;
+        int[] py = rocketCarScreenY;
         for (int i = 0; i < localX.length; i++) {
             int wx = carX + (localX[i] * cos - localY[i] * sin) / 1000;
             int wy = carY + (localX[i] * sin + localY[i] * cos) / 1000;
