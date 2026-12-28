@@ -462,7 +462,7 @@ public class GraphicsWorld extends World {
         g.fillArc(celestialX - radius, celestialY - radius, radius * 2, radius * 2, 0, 360);
 
         if (night) {
-            g.setColor(sky);
+            g.setColor(0xFFF4C2);
             for (int i = 0; i < 24; i++) {
                 int sx = (i * 73 + 19) % Math.max(1, scWidth);
                 int sy = (i * 47 + 11) % Math.max(1, scHeight * 2 / 3);
