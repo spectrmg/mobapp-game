@@ -91,6 +91,8 @@ public class GameplayCanvas extends CanvasComponent {
     private int prevCarX, prevCarY;
     // motor state
     private boolean motorTurnedOn = false;
+    private boolean rocketBoostTurnedOn = false;
+    private static boolean rocketCarSelected = false;
 
     // indicators
     private int flipIndicatorTimer = FLIP_INDICATOR_TIMER_MAX; // blink the counter after flip
@@ -701,6 +703,10 @@ public class GameplayCanvas extends CanvasComponent {
                             speedMultiplier = 160000;
                             speedoState = 0;
                         }
+                    }
+
+                    if (rocketCarSelected && rocketBoostTurnedOn) {
+                        speedMultiplier = speedMultiplier * 225 / 100;
                     }
 
                     int directionOffset = 0;
@@ -1350,6 +1356,20 @@ public class GameplayCanvas extends CanvasComponent {
                 g.drawString("4x: MENU", scW / 2, y, centerAnchor);
             }
         }
+
+        if (rocketCarSelected && !paused && !gameOver) {
+            int radius = Math.max(24, Math.min(scW, scH) / 12);
+            int cx = scW * 4 / 5;
+            int cy = scH * 3 / 5;
+            g.setColor(rocketBoostTurnedOn ? 0xFFF1A6 : 0xB83B20);
+            g.fillArc(cx - radius, cy - radius, radius * 2, radius * 2, 0, 360);
+            g.setColor(rocketBoostTurnedOn ? 0xF05A24 : 0xFFB52E);
+            g.fillArc(cx - radius * 3 / 4, cy - radius * 3 / 4,
+                    radius * 3 / 2, radius * 3 / 2, 0, 360);
+            g.setColor(0xFFFFFF);
+            g.setFont(smallfont);
+            g.drawString("BOOST", cx, cy, Graphics.HCENTER | Graphics.VCENTER);
+        }
     }
 
     private Font getButtonFont() {
@@ -1940,6 +1960,7 @@ public class GameplayCanvas extends CanvasComponent {
             restartTouched = true;
         }
 
+        rocketBoostTurnedOn = rocketCarSelected && isRocketBoostButtonHit(x, y);
         handleDriveInput(true);
 
         return true;
@@ -1963,6 +1984,7 @@ public class GameplayCanvas extends CanvasComponent {
         }
 
         handleDriveInput(false);
+        rocketBoostTurnedOn = false;
 
         pointerPressedX = pointerX = 0;
         pointerPressedY = pointerY = 0;
@@ -2029,6 +2051,27 @@ public class GameplayCanvas extends CanvasComponent {
 
     public boolean isMotorTurnedOn() {
         return motorTurnedOn;
+    }
+
+    public static void setRocketCarSelected(boolean selected) {
+        rocketCarSelected = selected;
+    }
+
+    public static boolean isRocketCarSelected() {
+        return rocketCarSelected;
+    }
+
+    public boolean isRocketBoostTurnedOn() {
+        return rocketBoostTurnedOn;
+    }
+
+    private boolean isRocketBoostButtonHit(int x, int y) {
+        int cx = scW * 4 / 5;
+        int cy = scH * 3 / 5;
+        int radius = Math.max(24, Math.min(scW, scH) / 12);
+        int dx = x - cx;
+        int dy = y - cy;
+        return dx * dx + dy * dy <= radius * radius;
     }
 
     public void setPoints(int points) {

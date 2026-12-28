@@ -9,6 +9,7 @@ import mobileapplication3.MGStructsCommon;
 import mobileapplication3.platform.Logger;
 import mobileapplication3.platform.Mathh;
 import mobileapplication3.platform.ui.Graphics;
+import mobileapplication3.platform.ui.Image;
 import mobileapplication3.ui.GraphicsUtils;
 import utils.MobappGameSettings;
 
@@ -408,108 +409,68 @@ public class GraphicsWorld extends World {
      * points advances to the next biome. The scenery is deliberately drawn
      * with the platform Graphics API so it works on all game ports.
      */
+    private static Image endlessBackgroundAtlas;
+    private static Image endlessBackground;
+    private static int endlessBackgroundIndex = -1;
+    private static int endlessBackgroundWidth = -1;
+    private static int endlessBackgroundHeight = -1;
+
     private void drawEndlessBiomeBackground(Graphics g) {
-        int points = Math.max(0, game.getPoints());
-        int phase = points / 50;
+        int phase = Math.max(0, game.getPoints()) / 50;
         int biome = (phase / 2) % 4;
         boolean night = (phase % 2) == 1;
-
+        int imageIndex = biome * 2 + (night ? 1 : 0);
         int sky;
-        int far;
-        int near;
-        int ground;
-        int sunMoon;
+        int road;
         switch (biome) {
-            case 1: // ice
-                sky = night ? 0x07182F : 0xBDEBFA;
-                far = night ? 0x263F70 : 0x91D0E2;
-                near = night ? 0x182E56 : 0x65AFC8;
-                ground = night ? 0xD0E7F5 : 0xEAFBFF;
-                sunMoon = night ? 0xDCEBFF : 0xFFFFFF;
+            case 1:
+                sky = night ? 0x09172D : 0xBDEBFA;
+                road = night ? 0xE8F6FF : 0x315E75;
                 break;
-            case 2: // forest
-                sky = night ? 0x10182E : 0xA9D9F2;
-                far = night ? 0x203C3A : 0x6D9B69;
-                near = night ? 0x142B28 : 0x356B45;
-                ground = night ? 0x1A382D : 0x477B43;
-                sunMoon = night ? 0xE6E7FF : 0xFFE58A;
+            case 2:
+                sky = night ? 0x10182C : 0xA9D9F2;
+                road = night ? 0xB7DCA2 : 0x263F29;
                 break;
-            case 3: // volcanic
+            case 3:
                 sky = night ? 0x210F25 : 0xF3A06D;
-                far = night ? 0x54283A : 0xB96548;
-                near = night ? 0x351B32 : 0x713B38;
-                ground = night ? 0x211923 : 0x49302E;
-                sunMoon = night ? 0xF5D7C5 : 0xFFD078;
+                road = night ? 0xFFB36B : 0x39201E;
                 break;
-            default: // desert
+            default:
                 sky = night ? 0x111B3B : 0xF6C978;
-                far = night ? 0x34365D : 0xE7A653;
-                near = night ? 0x242747 : 0xC9823E;
-                ground = night ? 0x171B35 : 0xB9783B;
-                sunMoon = night ? 0xE5E9FF : 0xFFF0A8;
+                road = night ? 0xF4C66C : 0x56331F;
                 break;
         }
-
         currColBg = colBg = sky;
-        currColLandscape = colLandscape = ground;
-        g.setColor(sky);
-        g.fillRect(0, 0, scWidth, scHeight);
-
-        int radius = Math.max(5, Math.min(scWidth, scHeight) / 13);
-        int celestialX = scWidth * 4 / 5;
-        int celestialY = scHeight / 4;
-        g.setColor(sunMoon);
-        g.fillArc(celestialX - radius, celestialY - radius, radius * 2, radius * 2, 0, 360);
-
-        if (night) {
-            g.setColor(0xFFF4C2);
-            for (int i = 0; i < 24; i++) {
-                int sx = (i * 73 + 19) % Math.max(1, scWidth);
-                int sy = (i * 47 + 11) % Math.max(1, scHeight * 2 / 3);
-                g.fillArc(sx, sy, 2, 2, 0, 360);
+        currColLandscape = colLandscape = road;
+        try {
+            if (endlessBackgroundAtlas == null) {
+                endlessBackgroundAtlas = Image.createImage("/biome_atlas.png");
             }
-        } else if (biome == 1) {
-            // Soft daytime ice haze.
-            g.setColor(0xE9FBFF);
-            g.fillArc(scWidth / 6, scHeight / 7, radius, radius, 0, 360);
-        }
-
-        int horizon = scHeight * 3 / 5;
-        int drift = (carX / 180) % Math.max(1, scWidth);
-        g.setColor(far);
-        for (int i = -1; i < 4; i++) {
-            int x = i * (scWidth / 3) - drift / 3;
-            int peak = horizon - scHeight / (biome == 1 ? 3 : 5) - (i % 2 == 0 ? scHeight / 12 : 0);
-            g.fillTriangle(x, horizon, x + scWidth / 6, peak, x + scWidth / 3, horizon);
-        }
-        g.setColor(near);
-        for (int i = -1; i < 5; i++) {
-            int x = i * (scWidth / 4) - drift;
-            int peak = horizon + scHeight / 12 - (i % 2 == 0 ? scHeight / 7 : scHeight / 10);
-            g.fillTriangle(x, horizon + scHeight / 8, x + scWidth / 8, peak, x + scWidth / 4, horizon + scHeight / 8);
-        }
-        g.setColor(ground);
-        g.fillRect(0, horizon + scHeight / 8, scWidth, scHeight - (horizon + scHeight / 8));
-
-        if (biome == 0) { // desert dunes
-            g.setColor(near);
-            g.fillArc(-scWidth / 4, horizon, scWidth / 2, scHeight / 3, 0, 180);
-            g.fillArc(scWidth / 2, horizon + scHeight / 12, scWidth * 3 / 4, scHeight / 3, 0, 180);
-        } else if (biome == 1) { // snow caps
-            g.setColor(0xF4FCFF);
-            g.fillTriangle(scWidth / 6, horizon - scHeight / 8, scWidth / 4, horizon - scHeight / 3, scWidth / 3, horizon - scHeight / 8);
-            g.fillTriangle(scWidth * 2 / 3, horizon - scHeight / 10, scWidth * 3 / 4, horizon - scHeight / 4, scWidth * 5 / 6, horizon - scHeight / 10);
-        } else if (biome == 2) { // forest tree silhouettes
-            g.setColor(near);
-            for (int i = 0; i < 7; i++) {
-                int x = (i * scWidth / 6) - (carX / 100) % Math.max(1, scWidth / 6);
-                g.fillTriangle(x, horizon + scHeight / 5, x + scWidth / 16, horizon - scHeight / 8, x + scWidth / 8, horizon + scHeight / 5);
+            if (endlessBackgroundAtlas != null &&
+                    (endlessBackground == null || endlessBackgroundIndex != imageIndex ||
+                     endlessBackgroundWidth != scWidth || endlessBackgroundHeight != scHeight)) {
+                int tileWidth = 128;
+                int tileHeight = 42;
+                int[] pixels = new int[tileWidth * tileHeight];
+                endlessBackgroundAtlas.getRGB(pixels, 0, tileWidth,
+                        (imageIndex % 2) * tileWidth, (imageIndex / 2) * tileHeight,
+                        tileWidth, tileHeight);
+                Image tile = Image.createRGBImage(pixels, tileWidth, tileHeight, false);
+                endlessBackground = tile.scale(scWidth, scHeight);
+                endlessBackgroundIndex = imageIndex;
+                endlessBackgroundWidth = scWidth;
+                endlessBackgroundHeight = scHeight;
             }
-        } else { // volcanic peaks
-            g.setColor(0x38252D);
-            g.fillTriangle(scWidth / 5, horizon + scHeight / 8, scWidth / 2, horizon - scHeight / 3, scWidth * 4 / 5, horizon + scHeight / 8);
-            g.setColor(0xF07845);
-            g.fillTriangle(scWidth * 9 / 20, horizon - scHeight / 5, scWidth / 2, horizon - scHeight / 3, scWidth * 11 / 20, horizon - scHeight / 5);
+            if (endlessBackground != null) {
+                g.drawImage(endlessBackground, 0, 0, Graphics.TOP | Graphics.LEFT);
+            } else {
+                g.setColor(sky);
+                g.fillRect(0, 0, scWidth, scHeight);
+            }
+        } catch (Exception ex) {
+            Logger.log(ex);
+            g.setColor(sky);
+            g.fillRect(0, 0, scWidth, scHeight);
         }
     }
 
@@ -633,6 +594,9 @@ public class GraphicsWorld extends World {
     }
 
     private void drawCar(Graphics g) {
+        if (game != null && game.isRocketCarSelected()) {
+            drawRocketCarDetails(g);
+        }
         drawRocketBoost(g);
         drawWheel(g, leftWheel);
         drawWheel(g, rightWheel);
@@ -643,7 +607,7 @@ public class GraphicsWorld extends World {
      * The flame is drawn in screen space behind the car and follows its angle.
      */
     private void drawRocketBoost(Graphics g) {
-        if (game == null || !game.isMotorTurnedOn() || carbody == null) {
+        if (game == null || !game.isRocketCarSelected() || !game.isRocketBoostTurnedOn() || carbody == null) {
             return;
         }
 
@@ -678,6 +642,37 @@ public class GraphicsWorld extends World {
         int nozzleX = xToPX(carX - 135 * cos / 1000, carY - 135 * sin / 1000);
         int nozzleY = yToPX(carX - 135 * cos / 1000, carY - 135 * sin / 1000);
         g.fillArc(nozzleX - 5, nozzleY - 5, 10, 10, 0, 360);
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < 12; i++) {
+            int phase = (int) ((now / 38 + i * 7) % 24);
+            int distance = 165 + i * 22 + phase * 2;
+            int side = ((i % 3) - 1) * (10 + phase);
+            int worldX = carX - distance * cos / 1000 - side * sin / 1000;
+            int worldY = carY - distance * sin / 1000 + side * cos / 1000;
+            int sx = xToPX(worldX, worldY);
+            int sy = yToPX(worldX, worldY);
+            int cube = 2 + (i % 3);
+            g.setColor(i % 3 == 0 ? 0xFFF36A : (i % 3 == 1 ? 0xFF8A24 : 0xE84B1A));
+            g.fillRect(sx - cube / 2, sy - cube / 2, cube, cube);
+        }
+    }
+
+    private void drawRocketCarDetails(Graphics g) {
+        int angle = FXUtil.angleInDegrees2FX(carbody.rotation2FX());
+        int cos = Mathh.cos(angle);
+        int sin = Mathh.sin(angle);
+        for (int side = -1; side <= 1; side += 2) {
+            int worldX = carX - 125 * cos / 1000 + side * 22 * sin / 1000;
+            int worldY = carY - 125 * sin / 1000 - side * 22 * cos / 1000;
+            int sx = xToPX(worldX, worldY);
+            int sy = yToPX(worldX, worldY);
+            g.setColor(0x303B4B);
+            g.fillRect(sx - 9, sy - 7, 18, 14);
+            g.setColor(0xAFC1D8);
+            g.drawRect(sx - 9, sy - 7, 18, 14);
+            g.setColor(0xF05A24);
+            g.fillRect(sx - 4, sy - 3, 8, 6);
+        }
     }
 
     private void drawLandscape(Graphics g) {
