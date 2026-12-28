@@ -1377,9 +1377,9 @@ public class GameplayCanvas extends CanvasComponent {
             int radius = Math.max(24, Math.min(scW, scH) / 12);
             int cx = scW * 4 / 5;
             int cy = scH * 3 / 5;
-            g.setColor(rocketBoostTurnedOn ? 0xFFF1A6 : 0xB83B20);
+            g.setColor((rocketBoostTurnedOn || hoverLiftTurnedOn) ? 0xFFF1A6 : 0xB83B20);
             g.fillArc(cx - radius, cy - radius, radius * 2, radius * 2, 0, 360);
-            g.setColor(rocketBoostTurnedOn ? 0xF05A24 : 0xFFB52E);
+            g.setColor((rocketBoostTurnedOn || hoverLiftTurnedOn) ? 0xF05A24 : 0xFFB52E);
             g.fillArc(cx - radius * 3 / 4, cy - radius * 3 / 4,
                     radius * 3 / 2, radius * 3 / 2, 0, 360);
             g.setColor(0xFFFFFF);

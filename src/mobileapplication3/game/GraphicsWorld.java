@@ -657,7 +657,7 @@ public class GraphicsWorld extends World {
         int noseX = xToPX(carX + 130 * cos / 1000, carY + 130 * sin / 1000);
         int noseY = yToPX(carX + 130 * cos / 1000, carY + 130 * sin / 1000);
         int tailX = xToPX(carX - 120 * cos / 1000, carY - 120 * sin / 1000);
-        int tailY = yToPX(carX - 120 * sin / 1000, carY - 120 * sin / 1000);
+        int tailY = yToPX(carX - 120 * cos / 1000, carY - 120 * sin / 1000);
         int sideX = -sin * 24 / 1000;
         int sideY = cos * 24 / 1000;
         g.setColor(0x285D78);
