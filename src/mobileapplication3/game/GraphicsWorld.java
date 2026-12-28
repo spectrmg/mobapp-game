@@ -415,7 +415,6 @@ public class GraphicsWorld extends World {
     private static Image endlessBackground;
     private static int endlessBackgroundIndex = -1;
     private static int endlessBackgroundTileWidth = -1;
-    private static int endlessBackgroundTileWidth = -1;
     private static int endlessBackgroundWidth = -1;
     private static int endlessBackgroundHeight = -1;
     private final int[] rocketCarScreenX = new int[6];
