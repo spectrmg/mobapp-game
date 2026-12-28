@@ -633,8 +633,51 @@ public class GraphicsWorld extends World {
     }
 
     private void drawCar(Graphics g) {
+        drawRocketBoost(g);
         drawWheel(g, leftWheel);
         drawWheel(g, rightWheel);
+    }
+
+    /**
+     * Animated rocket exhaust while the player holds the accelerator.
+     * The flame is drawn in screen space behind the car and follows its angle.
+     */
+    private void drawRocketBoost(Graphics g) {
+        if (game == null || !game.isMotorTurnedOn() || carbody == null) {
+            return;
+        }
+
+        int angle = FXUtil.angleInDegrees2FX(carbody.rotation2FX());
+        int cos = Mathh.cos(angle);
+        int sin = Mathh.sin(angle);
+
+        int tailX = carX - 145 * cos / 1000;
+        int tailY = carY - 145 * sin / 1000;
+        int tipX = carX - 390 * cos / 1000;
+        int tipY = carY - 390 * sin / 1000;
+
+        int flicker = (int) (System.currentTimeMillis() / 55 % 17);
+        int spread = 28 + flicker;
+        int sideX = -sin * spread / 1000;
+        int sideY = cos * spread / 1000;
+
+        int tx = xToPX(tailX, tailY);
+        int ty = yToPX(tailX, tailY);
+        int px = xToPX(tipX, tipY);
+        int py = yToPX(tipX, tipY);
+
+        // Long orange plume, bright yellow core and a hot white nozzle.
+        g.setColor(0xF05A24);
+        g.fillTriangle(tx + sideX, ty + sideY, tx - sideX, ty - sideY, px, py);
+        g.setColor(0xFFB52E);
+        g.fillTriangle(tx + sideX / 2, ty + sideY / 2,
+                tx - sideX / 2, ty - sideY / 2,
+                xToPX(carX - 285 * cos / 1000, carY - 285 * sin / 1000),
+                yToPX(carX - 285 * cos / 1000, carY - 285 * sin / 1000));
+        g.setColor(0xFFF4C7);
+        int nozzleX = xToPX(carX - 135 * cos / 1000, carY - 135 * sin / 1000);
+        int nozzleY = yToPX(carX - 135 * cos / 1000, carY - 135 * sin / 1000);
+        g.fillArc(nozzleX - 5, nozzleY - 5, 10, 10, 0, 360);
     }
 
     private void drawLandscape(Graphics g) {
