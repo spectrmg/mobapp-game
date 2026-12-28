@@ -406,50 +406,40 @@ public class GraphicsWorld extends World {
         }
     }
 
-    /** Crisp, resolution-independent endless-mode scenery. */
-    private final int[] rocketCarScreenX = new int[6];
-    private final int[] rocketCarScreenY = new int[6];
     private long endlessWorldShift = 0;
+
+    private static final int[][] BIOME_PALETTES = {
+        {0x4EA5E5, 0xF6C27E, 0xB97966, 0xD18B61, 0xE9A45E, 0xFFD18A},
+        {0x111B3A, 0x28345C, 0x34365A, 0x4A405B, 0x3A3448, 0xE8B9A0},
+        {0x5CA7D4, 0xDDF4F6, 0x719DB4, 0xA8D3DF, 0xD9EFF0, 0xFFFFFF},
+        {0x101D3B, 0x263A60, 0x263B5B, 0x344F70, 0x263D56, 0x89B8E8},
+        {0x6EB5CE, 0xD9E8B8, 0x668A72, 0x477B55, 0x285F3F, 0xA9D68B},
+        {0x101D32, 0x263B45, 0x263D3D, 0x1C453C, 0x17372F, 0x80A6A0},
+        {0x7189AC, 0xF1A06E, 0x76545A, 0x9A5148, 0x60383B, 0xFFB35C},
+        {0x171A37, 0x3B2941, 0x332B43, 0x472C3D, 0x2D2638, 0xFF8750}
+    };
+
+    private static int blendColor(int a, int b, int amount, int total) {
+        int r = (((a >> 16) & 255) * (total - amount) + ((b >> 16) & 255) * amount) / total;
+        int green = (((a >> 8) & 255) * (total - amount) + ((b >> 8) & 255) * amount) / total;
+        int blue = ((a & 255) * (total - amount) + (b & 255) * amount) / total;
+        return (r << 16) | (green << 8) | blue;
+    }
 
     private void drawEndlessBiomeBackground(Graphics g) {
         int phase = Math.max(0, game.getPoints()) / 50;
         int biome = (phase / 2) % 4;
         boolean night = (phase % 2) == 1;
-        int skyTop, skyBottom, farColor, midColor, nearColor, accent;
-        switch (biome) {
-            case 1:
-                skyTop = night ? 0x101D3B : 0x5CA7D4;
-                skyBottom = night ? 0x263A60 : 0xDDF4F6;
-                farColor = night ? 0x263B5B : 0x719DB4;
-                midColor = night ? 0x344F70 : 0xA8D3DF;
-                nearColor = night ? 0x263D56 : 0xD9EFF0;
-                accent = night ? 0x89B8E8 : 0xFFFFFF;
-                break;
-            case 2:
-                skyTop = night ? 0x101D32 : 0x6EB5CE;
-                skyBottom = night ? 0x263B45 : 0xD9E8B8;
-                farColor = night ? 0x263D3D : 0x668A72;
-                midColor = night ? 0x1C453C : 0x477B55;
-                nearColor = night ? 0x17372F : 0x285F3F;
-                accent = night ? 0x80A6A0 : 0xA9D68B;
-                break;
-            case 3:
-                skyTop = night ? 0x171A37 : 0x7189AC;
-                skyBottom = night ? 0x3B2941 : 0xF1A06E;
-                farColor = night ? 0x332B43 : 0x76545A;
-                midColor = night ? 0x472C3D : 0x9A5148;
-                nearColor = night ? 0x2D2638 : 0x60383B;
-                accent = night ? 0xFF8750 : 0xFFB35C;
-                break;
-            default:
-                skyTop = night ? 0x111B3A : 0x4EA5E5;
-                skyBottom = night ? 0x28345C : 0xF6C27E;
-                farColor = night ? 0x34365A : 0xB97966;
-                midColor = night ? 0x4A405B : 0xD18B61;
-                nearColor = night ? 0x3A3448 : 0xE9A45E;
-                accent = night ? 0xE8B9A0 : 0xFFD18A;
-                break;
-        }
+        int[] palette = BIOME_PALETTES[phase % BIOME_PALETTES.length];
+        int[] next = BIOME_PALETTES[(phase + 1) % BIOME_PALETTES.length];
+        // Blend colors near the end of each phase.
+        int blend = Math.max(0, Math.max(0, game.getPoints()) % 50 - 38);
+        int skyTop = blendColor(palette[0], next[0], blend, 12);
+        int skyBottom = blendColor(palette[1], next[1], blend, 12);
+        int farColor = blendColor(palette[2], next[2], blend, 12);
+        int midColor = blendColor(palette[3], next[3], blend, 12);
+        int nearColor = blendColor(palette[4], next[4], blend, 12);
+        int accent = blendColor(palette[5], next[5], blend, 12);
         currColBg = colBg = skyTop;
         currColLandscape = colLandscape = nearColor;
 
@@ -469,7 +459,7 @@ public class GraphicsWorld extends World {
         if (night) {
             g.setColor(0xF0F3FF);
             for (int i = 0; i < 34; i++) {
-                int sx = (int) ((i * 173L + 47L - distance / 30L) % Math.max(1, scWidth));
+                int sx = positiveModulo(i * 173L + 47L - distance / 30L, Math.max(1, scWidth));
                 int sy = 18 + (i * 47) % Math.max(30, scHeight / 2);
                 g.fillRect(sx, sy, (i % 5 == 0) ? 3 : 2, (i % 5 == 0) ? 3 : 2);
             }
@@ -490,30 +480,35 @@ public class GraphicsWorld extends World {
             g.fillArc(sunX, sunY, sunSize, sunSize, 0, 360);
         }
 
-        int cloudShift = (int) (distance / 8L % Math.max(1, scWidth + 180));
+        int cloudSpacing = Math.max(1, scWidth / 3 + 70);
+        long cloudTravel = distance / 8L;
+        int cloudShift = (int) (cloudTravel % cloudSpacing);
+        long cloudIndex = cloudTravel / cloudSpacing;
         g.setColor(night ? 0x4B5875 : 0xF4F7F5);
-        for (int i = -1; i < 5; i++) {
-            int x = i * (scWidth / 3 + 70) - cloudShift;
-            int y = scHeight / 5 + (i % 3) * scHeight / 15;
+        for (int i = -1; i <= scWidth / cloudSpacing + 2; i++) {
+            int x = i * cloudSpacing - cloudShift;
+            int variant = positiveModulo(cloudIndex + i, 3);
+            int y = scHeight / 5 + variant * scHeight / 15;
             drawSceneryCloud(g, x, y, Math.max(42, scWidth / 12));
         }
 
         int segment = Math.max(150, scWidth / 3);
-        int farShift = (int) (distance / 12L % segment);
+        long farTravel = distance / 12L;
+        int farShift = (int) (farTravel % segment);
         int midShift = (int) (distance / 5L % segment);
         for (int i = -1; i <= scWidth / segment + 2; i++) {
             int x = i * segment - farShift;
             int base = scHeight * 3 / 5;
             g.setColor(farColor);
             if (biome == 1) {
-                int peak = scHeight / 5 + (i % 2) * scHeight / 12;
+                int peak = scHeight / 5 + positiveModulo(farTravel / segment + i, 2) * scHeight / 12;
                 g.fillTriangle(x, base, x + segment / 2, peak, x + segment, base);
                 g.setColor(accent);
                 g.fillTriangle(x + segment / 3, base - scHeight / 9, x + segment / 2, peak, x + segment * 2 / 3, base - scHeight / 10);
             } else if (biome == 3) {
-                g.fillTriangle(x, base, x + segment / 2, scHeight / 4 + (i % 2) * scHeight / 14, x + segment, base);
+                g.fillTriangle(x, base, x + segment / 2, scHeight / 4 + positiveModulo(farTravel / segment + i, 2) * scHeight / 14, x + segment, base);
             } else {
-                g.fillTriangle(x, base, x + segment / 2, scHeight / 3 + (i % 3) * scHeight / 18, x + segment, base);
+                g.fillTriangle(x, base, x + segment / 2, scHeight / 3 + positiveModulo(farTravel / segment + i, 3) * scHeight / 18, x + segment, base);
             }
         }
 
@@ -540,13 +535,15 @@ public class GraphicsWorld extends World {
             }
         }
 
-        int nearShift = (int) (distance / 2L % Math.max(1, segment / 2));
+        long nearTravel = distance / 2L;
+        int nearSpacing = Math.max(1, segment / 2);
+        int nearShift = (int) (nearTravel % nearSpacing);
         for (int i = -1; i <= scWidth / (segment / 2) + 2; i++) {
             int x = i * (segment / 2) - nearShift;
             int base = scHeight * 4 / 5;
             if (biome == 0) {
                 g.setColor(night ? 0x31594A : 0x347A4D);
-                int h = scHeight / 5 + (i % 3) * scHeight / 24;
+                int h = scHeight / 5 + positiveModulo(nearTravel / nearSpacing + i, 3) * scHeight / 24;
                 g.fillRect(x + segment / 4, base - h, Math.max(5, segment / 35), h);
                 g.fillArc(x + segment / 4 - segment / 20, base - h / 2, segment / 10, segment / 9, 0, 360);
             } else if (biome == 1) {
@@ -562,6 +559,11 @@ public class GraphicsWorld extends World {
                 g.drawLine(x + segment / 8, base - scHeight / 12, x + segment / 7, base - scHeight / 24);
             }
         }
+    }
+
+    private static int positiveModulo(long value, int modulus) {
+        int result = (int) (value % modulus);
+        return result < 0 ? result + modulus : result;
     }
 
     private void drawSceneryCloud(Graphics g, int x, int y, int width) {
@@ -588,7 +590,8 @@ public class GraphicsWorld extends World {
             if (px + pr < 0 || px - pr > scWidth || py + pr < 0 || py - pr > scHeight) {
                 continue;
             }
-            if (b != leftWheel && b != rightWheel) {
+            if (b != leftWheel && b != rightWheel && !(b == carbody && game != null &&
+                    (game.isRocketCarSelected() || game.isHoverCarSelected()))) {
                 drawBody(g, b);
             }
         }
@@ -646,21 +649,19 @@ public class GraphicsWorld extends World {
             int p0Y = vertices[0].yAsInt();
             if (!hollow) {
                 g.setColor(colorFill);
-                for (int i = 0; i < vertices.length - 1; i++) {
-                    if (b != carbody) {
-                        int piX = vertices[i].xAsInt();
-                        int piY = vertices[i].yAsInt();
-                        int pi1X = vertices[i + 1].xAsInt();
-                        int pi1Y = vertices[i + 1].yAsInt();
-                        g.fillTriangle(
-                                xToPX(p0X, p0Y),
-                                yToPX(p0X, p0Y),
-                                xToPX(piX, piY),
-                                yToPX(piX, piY),
-                                xToPX(pi1X, pi1Y),
-                                yToPX(pi1X, pi1Y)
-                        );
-                    }
+                for (int i = 1; i < vertices.length - 1; i++) {
+                    int piX = vertices[i].xAsInt();
+                    int piY = vertices[i].yAsInt();
+                    int pi1X = vertices[i + 1].xAsInt();
+                    int pi1Y = vertices[i + 1].yAsInt();
+                    g.fillTriangle(
+                            xToPX(p0X, p0Y),
+                            yToPX(p0X, p0Y),
+                            xToPX(piX, piY),
+                            yToPX(piX, piY),
+                            xToPX(pi1X, pi1Y),
+                            yToPX(pi1X, pi1Y)
+                    );
                 }
             }
 
@@ -691,180 +692,83 @@ public class GraphicsWorld extends World {
         }
     }
 
-    private void drawCar(Graphics g) {
-        if (game != null && game.isRocketCarSelected() && carbody != null) {
-            drawRocketCarDetails(g);
-        } else if (game != null && game.isHoverCarSelected() && carbody != null) {
-            drawHoverCarDetails(g);
+    // Vehicle decorations are projected from chassis coordinates so they follow
+    // camera rotation and zoom just like the physics body.
+    private final int[] vehiclePX = new int[8];
+    private final int[] vehiclePY = new int[8];
+    private int vehicleCos;
+    private int vehicleSin;
+    private static final int[] ROCKET_SHELL = {-120, 0, -82, -24, 66, -20, 132, 0, 66, 20, -82, 24};
+    private static final int[] HOVER_SHELL = {-128, 0, -88, -27, 55, -24, 130, 0, 55, 24, -88, 27};
+    private static final int[] CANOPY = {-5, -14, 34, -18, 70, -5, 35, 4};
+    private static final int[] REAR_POD = {-140, -11, -110, -11, -100, 0, -110, 11, -140, 11};
+    private static final int[] HOVER_PAD = {-28, -8, 17, -8, 28, 0, 17, 8, -28, 8};
+
+    private void projectVehiclePoint(int x, int y, int index) {
+        int wx = carX + (x * vehicleCos - y * vehicleSin) / 1000;
+        int wy = carY + (x * vehicleSin + y * vehicleCos) / 1000;
+        vehiclePX[index] = xToPX(wx, wy);
+        vehiclePY[index] = yToPX(wx, wy);
+    }
+
+    private void vehiclePolygon(Graphics g, int color, int[] points, int dx, int dy) {
+        int count = points.length / 2;
+        for (int i = 0; i < count; i++) {
+            projectVehiclePoint(points[i * 2] + dx, points[i * 2 + 1] + dy, i);
         }
-        drawRocketBoost(g);
-        drawHoverLift(g);
-        if (game == null || !game.isHoverCarSelected()) {
+        g.setColor(color);
+        for (int i = 1; i < count - 1; i++) {
+            g.fillTriangle(vehiclePX[0], vehiclePY[0], vehiclePX[i], vehiclePY[i],
+                    vehiclePX[i + 1], vehiclePY[i + 1]);
+        }
+    }
+
+    private void vehicleTriangle(Graphics g, int color, int ax, int ay, int bx, int by, int cx, int cy) {
+        projectVehiclePoint(ax, ay, 0);
+        projectVehiclePoint(bx, by, 1);
+        projectVehiclePoint(cx, cy, 2);
+        g.setColor(color);
+        g.fillTriangle(vehiclePX[0], vehiclePY[0], vehiclePX[1], vehiclePY[1], vehiclePX[2], vehiclePY[2]);
+    }
+
+    private void drawCar(Graphics g) {
+        boolean rocket = game != null && game.isRocketCarSelected();
+        boolean hover = game != null && game.isHoverCarSelected();
+        if ((rocket || hover) && carbody != null) {
+            int angle = FXUtil.angleInDegrees2FX(carbody.rotation2FX());
+            vehicleCos = Mathh.cos(angle);
+            vehicleSin = Mathh.sin(angle);
+            if (rocket && game.isRocketBoostTurnedOn()) {
+                int length = 225 + (int) (System.currentTimeMillis() / 55 % 35);
+                vehicleTriangle(g, 0xEF5224, -133, -15, -133, 15, -length - 115, 0);
+                vehicleTriangle(g, 0xFFC44D, -135, -9, -135, 9, -length - 65, 0);
+                vehicleTriangle(g, 0xFFF5D2, -135, -4, -135, 4, -190, 0);
+            }
+            if (hover && game.isHoverLiftTurnedOn()) {
+                int length = 35 + (int) (System.currentTimeMillis() / 45 % 16);
+                for (int x = -80; x <= 80; x += 160) {
+                    vehicleTriangle(g, 0x2DAFC9, x - 12, 22, x + 12, 22, x, 22 + length);
+                    vehicleTriangle(g, 0xCBFAFF, x - 5, 22, x + 5, 22, x, 22 + length * 2 / 3);
+                }
+            }
+            vehiclePolygon(g, rocket ? 0xA93819 : 0x24546C, rocket ? ROCKET_SHELL : HOVER_SHELL, 0, 0);
+            vehicleTriangle(g, rocket ? 0xFF922C : 0x49C6D7, -82, -21, 65, -18, 127, 0);
+            vehicleTriangle(g, rocket ? 0xE75A20 : 0x2993AD, -82, -21, 127, 0, -82, 21);
+            vehiclePolygon(g, 0x173A52, CANOPY, 0, 0);
+            vehicleTriangle(g, 0x8EDDEC, 1, -13, 32, -16, 48, -12);
+            if (rocket) {
+                vehiclePolygon(g, 0x394957, REAR_POD, 0, 0);
+                vehicleTriangle(g, 0xFFCF6A, 88, -8, 105, -4, 120, 0);
+            } else {
+                vehiclePolygon(g, 0x183D50, HOVER_PAD, -74, 23);
+                vehiclePolygon(g, 0x183D50, HOVER_PAD, 74, 23);
+                vehicleTriangle(g, 0x74F2FF, -98, 24, -49, 24, -74, 29);
+                vehicleTriangle(g, 0x74F2FF, 50, 24, 99, 24, 74, 29);
+            }
+        }
+        if (!hover) {
             drawWheel(g, leftWheel);
             drawWheel(g, rightWheel);
-        }
-    }
-
-    /** Magnetic hovercraft shell and glowing lift pods. */
-    private void drawHoverCarDetails(Graphics g) {
-        int angle = FXUtil.angleInDegrees2FX(carbody.rotation2FX());
-        int cos = Mathh.cos(angle);
-        int sin = Mathh.sin(angle);
-        int cx = xToPX(carX, carY);
-        int cy = yToPX(carX, carY);
-        int noseX = xToPX(carX + 130 * cos / 1000, carY + 130 * sin / 1000);
-        int noseY = yToPX(carX + 130 * cos / 1000, carY + 130 * sin / 1000);
-        int tailX = xToPX(carX - 120 * cos / 1000, carY - 120 * sin / 1000);
-        int tailY = yToPX(carX - 120 * cos / 1000, carY - 120 * sin / 1000);
-        int sideX = -sin * 24 / 1000;
-        int sideY = cos * 24 / 1000;
-        g.setColor(0x285D78);
-        g.fillTriangle(tailX + sideX, tailY + sideY, noseX, noseY, tailX - sideX, tailY - sideY);
-        g.setColor(0x42C7D9);
-        g.fillTriangle(cx - sideX, cy - sideY, noseX, noseY, cx + sideX, cy + sideY);
-        g.setColor(0xDDFBFF);
-        g.fillArc(cx - 24, cy - 18, 48, 28, 0, 360);
-        int glow = 18 + (int)(System.currentTimeMillis() / 70 % 8);
-        g.setColor(0x39D9F2);
-        g.fillArc(tailX - glow, tailY - glow / 2, glow * 2, glow, 0, 360);
-        int leftPadX = xToPX(carX - 70 * cos / 1000 - 38 * sin / 1000, carY - 70 * sin / 1000 + 38 * cos / 1000);
-        int leftPadY = yToPX(carX - 70 * cos / 1000 - 38 * sin / 1000, carY - 70 * sin / 1000 + 38 * cos / 1000);
-        int rightPadX = xToPX(carX + 70 * cos / 1000 - 38 * sin / 1000, carY + 70 * sin / 1000 + 38 * cos / 1000);
-        int rightPadY = yToPX(carX + 70 * cos / 1000 - 38 * sin / 1000, carY + 70 * sin / 1000 + 38 * cos / 1000);
-        g.setColor(0x7AF3FF);
-        g.fillArc(leftPadX - 13, leftPadY - 8, 26, 16, 0, 360);
-        g.fillArc(rightPadX - 13, rightPadY - 8, 26, 16, 0, 360);
-    }
-
-    /** Visible lift jets while the hovercraft's separate LIFT control is held. */
-    private void drawHoverLift(Graphics g) {
-        if (game == null || !game.isHoverCarSelected() || !game.isHoverLiftTurnedOn() || carbody == null) {
-            return;
-        }
-        int angle = FXUtil.angleInDegrees2FX(carbody.rotation2FX());
-        int cos = Mathh.cos(angle);
-        int sin = Mathh.sin(angle);
-        int flicker = 28 + (int) (System.currentTimeMillis() / 45 % 18);
-        for (int side = -1; side <= 1; side += 2) {
-            int wx = carX - 70 * cos / 1000 - side * 38 * sin / 1000;
-            int wy = carY - 70 * sin / 1000 + side * 38 * cos / 1000;
-            int sx = xToPX(wx, wy);
-            int sy = yToPX(wx, wy);
-            g.setColor(0x36BFD8);
-            g.fillTriangle(sx - 8, sy + 2, sx + 8, sy + 2, sx, sy + flicker);
-            g.setColor(0xD9FFFF);
-            g.fillTriangle(sx - 3, sy + 2, sx + 3, sy + 2, sx, sy + flicker * 2 / 3);
-        }
-    }
-
-    /**
-     * Animated rocket exhaust while the player holds the accelerator.
-     * The flame is drawn in screen space behind the car and follows its angle.
-     */
-    private void drawRocketBoost(Graphics g) {
-        if (game == null || !game.isRocketCarSelected() || !game.isRocketBoostTurnedOn() || carbody == null) {
-            return;
-        }
-
-        int angle = FXUtil.angleInDegrees2FX(carbody.rotation2FX());
-        int cos = Mathh.cos(angle);
-        int sin = Mathh.sin(angle);
-
-        int tailX = carX - 145 * cos / 1000;
-        int tailY = carY - 145 * sin / 1000;
-        int tipX = carX - 390 * cos / 1000;
-        int tipY = carY - 390 * sin / 1000;
-
-        int flicker = (int) (System.currentTimeMillis() / 55 % 17);
-        int spread = 28 + flicker;
-        int sideX = -sin * spread / 1000;
-        int sideY = cos * spread / 1000;
-
-        int tx = xToPX(tailX, tailY);
-        int ty = yToPX(tailX, tailY);
-        int px = xToPX(tipX, tipY);
-        int py = yToPX(tipX, tipY);
-
-        // Long orange plume, bright yellow core and a hot white nozzle.
-        g.setColor(0xF05A24);
-        g.fillTriangle(tx + sideX, ty + sideY, tx - sideX, ty - sideY, px, py);
-        g.setColor(0xFFB52E);
-        g.fillTriangle(tx + sideX / 2, ty + sideY / 2,
-                tx - sideX / 2, ty - sideY / 2,
-                xToPX(carX - 285 * cos / 1000, carY - 285 * sin / 1000),
-                yToPX(carX - 285 * cos / 1000, carY - 285 * sin / 1000));
-        g.setColor(0xFFF4C7);
-        int nozzleX = xToPX(carX - 135 * cos / 1000, carY - 135 * sin / 1000);
-        int nozzleY = yToPX(carX - 135 * cos / 1000, carY - 135 * sin / 1000);
-        g.fillArc(nozzleX - 5, nozzleY - 5, 10, 10, 0, 360);
-        long now = System.currentTimeMillis();
-        for (int i = 0; i < 12; i++) {
-            int phase = (int) ((now / 38 + i * 7) % 24);
-            int distance = 165 + i * 22 + phase * 2;
-            int side = ((i % 3) - 1) * (10 + phase);
-            int worldX = carX - distance * cos / 1000 - side * sin / 1000;
-            int worldY = carY - distance * sin / 1000 + side * cos / 1000;
-            int sx = xToPX(worldX, worldY);
-            int sy = yToPX(worldX, worldY);
-            int cube = 2 + (i % 3);
-            g.setColor(i % 3 == 0 ? 0xFFF36A : (i % 3 == 1 ? 0xFF8A24 : 0xE84B1A));
-            g.fillRect(sx - cube / 2, sy - cube / 2, cube, cube);
-        }
-    }
-
-    private void drawRocketCarDetails(Graphics g) {
-        int angle = FXUtil.angleInDegrees2FX(carbody.rotation2FX());
-        int cos = Mathh.cos(angle);
-        int sin = Mathh.sin(angle);
-
-        // A pointed orange rocket-racer shell, drawn over the standard chassis.
-        int[] localX = {-112, -78, 72, 128, 72, -78};
-        int[] localY = {0, -25, -20, 0, 20, 25};
-        int[] px = rocketCarScreenX;
-        int[] py = rocketCarScreenY;
-        for (int i = 0; i < localX.length; i++) {
-            int wx = carX + (localX[i] * cos - localY[i] * sin) / 1000;
-            int wy = carY + (localX[i] * sin + localY[i] * cos) / 1000;
-            px[i] = xToPX(wx, wy);
-            py[i] = yToPX(wx, wy);
-        }
-        g.setColor(0xD9471F);
-        g.fillTriangle(px[0], py[0], px[1], py[1], px[3], py[3]);
-        g.fillTriangle(px[0], py[0], px[3], py[3], px[5], py[5]);
-        g.setColor(0xFF8A24);
-        g.fillTriangle(px[1], py[1], px[2], py[2], px[3], py[3]);
-        g.fillTriangle(px[5], py[5], px[3], py[3], px[4], py[4]);
-
-        // Dark canopy and a bright nose stripe make the selected car distinct.
-        int canopyX1 = xToPX(carX + (5 * cos + 13 * sin) / 1000,
-                carY + (5 * sin - 13 * cos) / 1000);
-        int canopyY1 = yToPX(carX + (5 * cos + 13 * sin) / 1000,
-                carY + (5 * sin - 13 * cos) / 1000);
-        int canopyX2 = xToPX(carX + (58 * cos + 11 * sin) / 1000,
-                carY + (58 * sin - 11 * cos) / 1000);
-        int canopyY2 = yToPX(carX + (58 * cos + 11 * sin) / 1000,
-                carY + (58 * sin - 11 * cos) / 1000);
-        int canopyX3 = xToPX(carX + (76 * cos - 5 * sin) / 1000,
-                carY + (76 * sin + 5 * cos) / 1000);
-        int canopyY3 = yToPX(carX + (76 * cos - 5 * sin) / 1000,
-                carY + (76 * sin + 5 * cos) / 1000);
-        g.setColor(0x183C59);
-        g.fillTriangle(canopyX1, canopyY1, canopyX2, canopyY2, canopyX3, canopyY3);
-        g.setColor(0x9CEBFF);
-        g.drawLine(canopyX1, canopyY1, canopyX2, canopyY2);
-
-        // Twin metal booster housings mounted behind the rear axle.
-        for (int side = -1; side <= 1; side += 2) {
-            int worldX = carX - 125 * cos / 1000 + side * 22 * sin / 1000;
-            int worldY = carY - 125 * sin / 1000 - side * 22 * cos / 1000;
-            int sx = xToPX(worldX, worldY);
-            int sy = yToPX(worldX, worldY);
-            g.setColor(0x303B4B);
-            g.fillRect(sx - 9, sy - 7, 18, 14);
-            g.setColor(0xAFC1D8);
-            g.drawRect(sx - 9, sy - 7, 18, 14);
-            g.setColor(0xF05A24);
-            g.fillRect(sx - 4, sy - 3, 8, 6);
         }
     }
 
