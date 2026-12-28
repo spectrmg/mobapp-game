@@ -92,6 +92,7 @@ public class GameplayCanvas extends CanvasComponent {
     // motor state
     private boolean motorTurnedOn = false;
     private boolean rocketBoostTurnedOn = false;
+    private boolean pointerBoostActive = false;
     private static boolean rocketCarSelected = false;
 
     // indicators
@@ -705,10 +706,6 @@ public class GameplayCanvas extends CanvasComponent {
                         }
                     }
 
-                    if (rocketCarSelected && rocketBoostTurnedOn) {
-                        speedMultiplier = speedMultiplier * 225 / 100;
-                    }
-
                     int directionOffset = 0;
                     if (currentEffects[EFFECT_SPEED] != null) {
                         if (currentEffects[EFFECT_SPEED][0] > 0) {
@@ -743,7 +740,7 @@ public class GameplayCanvas extends CanvasComponent {
                 }
             } else {
                 // brake for two seconds after the motor is turned off
-                if (ticksMotorTurnedOff < 40 && !uninterestingDebug) {
+                if (!rocketBoostTurnedOn && ticksMotorTurnedOff < 40 && !uninterestingDebug) {
                     try {
                         if (world.carbody.angularVelocity2FX() > 0) {
                             world.carbody.applyTorque(2 * convertByTimestep(world.carbody.angularVelocity2FX()));
@@ -763,6 +760,16 @@ public class GameplayCanvas extends CanvasComponent {
                         Logger.log(ex);
                     }
                 }
+            }
+
+            // Independent rocket engine: works without normal drive and in air.
+            if (rocketCarSelected && rocketBoostTurnedOn) {
+                int boostPower = uninterestingDebug ? 420000 : 320000;
+                int boostX = Mathh.cos(carAngle - 15) * boostPower / 50;
+                int boostY = Mathh.sin(carAngle - 15) * boostPower / -50;
+                bufFXVector.xFX = convertByTimestep(boostX);
+                bufFXVector.yFX = convertByTimestep(boostY);
+                world.carbody.applyMomentum(bufFXVector);
             }
 
             if (worldgen != null) {
@@ -1960,8 +1967,12 @@ public class GameplayCanvas extends CanvasComponent {
             restartTouched = true;
         }
 
-        rocketBoostTurnedOn = rocketCarSelected && isRocketBoostButtonHit(x, y);
-        handleDriveInput(true);
+        pointerBoostActive = rocketCarSelected && isRocketBoostButtonHit(x, y);
+        rocketBoostTurnedOn = pointerBoostActive;
+        // BOOST is independent from the full-screen drive input.
+        if (!pointerBoostActive) {
+            handleDriveInput(true);
+        }
 
         return true;
     }
@@ -1983,8 +1994,11 @@ public class GameplayCanvas extends CanvasComponent {
             Platform.vibrate(1);
         }
 
-        handleDriveInput(false);
+        if (!pointerBoostActive) {
+            handleDriveInput(false);
+        }
         rocketBoostTurnedOn = false;
+        pointerBoostActive = false;
 
         pointerPressedX = pointerX = 0;
         pointerPressedY = pointerY = 0;
