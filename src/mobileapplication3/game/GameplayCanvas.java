@@ -2106,6 +2106,10 @@ public class GameplayCanvas extends CanvasComponent {
         return rocketBoostTurnedOn;
     }
 
+    public boolean isHoverLiftTurnedOn() {
+        return hoverLiftTurnedOn;
+    }
+
     private boolean isRocketBoostButtonHit(int x, int y) {
         int cx = scW * 4 / 5;
         int cy = scH * 3 / 5;
