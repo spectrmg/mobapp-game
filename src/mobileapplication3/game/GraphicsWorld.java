@@ -489,7 +489,7 @@ public class GraphicsWorld extends World {
                         pixels[i] = (red << 16) | (green << 8) | blue;
                     }
                     Image tile = Image.createRGBImage(pixels, tileSourceWidth, tileSourceHeight, false);
-                    int tileWidth = Math.max(scWidth * 2, scHeight * 3);
+                    int tileWidth = Math.max(scWidth * 3 / 2, scHeight * 2);
                     endlessBackground = tile.scale(tileWidth, scHeight);
                     endlessBackgroundTileWidth = tileWidth;
                     endlessBackgroundIndex = cacheKey;
