@@ -2027,6 +2027,10 @@ public class GameplayCanvas extends CanvasComponent {
         return points;
     }
 
+    public boolean isMotorTurnedOn() {
+        return motorTurnedOn;
+    }
+
     public void setPoints(int points) {
         this.points = points;
         pointsStr = Integer.toString(points);
