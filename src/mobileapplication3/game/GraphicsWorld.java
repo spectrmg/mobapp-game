@@ -211,7 +211,6 @@ public class GraphicsWorld extends World {
 
         bgXOffset = spawnX;
         endlessWorldShift = 0;
-        endlessBackgroundStartX = spawnX;
     }
 
     public void destroyCar() {
