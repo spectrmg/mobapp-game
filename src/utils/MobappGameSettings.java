@@ -25,7 +25,8 @@ public class MobappGameSettings {
             INSTANT_RESTART = "instRestart",
             SINGLE_KEY_NAV = "singleKeyNav",
             RESTART_BUTTON = "rstBtn",
-            STRUCTURES_AUTOLOAD = "structAutoload";
+            STRUCTURES_AUTOLOAD = "structAutoload",
+            LAST_BIOME_PHASE = "lastBiomePhase";
 
     public static final int DYNAMIC_PHYSICS_PRECISION = -1, AUTO_PHYSICS_PRECISION = 0;
     public static final int
@@ -78,9 +79,21 @@ public class MobappGameSettings {
                     INSTANT_RESTART,
                     SINGLE_KEY_NAV,
                     RESTART_BUTTON,
+                    LAST_BIOME_PHASE,
                 }, RECORD_STORE_SETTINGS);
         }
         return settingsInst;
+    }
+
+    public static int getLastBiomePhase() {
+        int phase = getSettingsInst().getInt(LAST_BIOME_PHASE, 0);
+        return phase >= 0 && phase < 8 ? phase : 0;
+    }
+
+    public static void saveLastBiomePhase(int phase) {
+        if (phase < 0 || phase >= 8) return;
+        getSettingsInst().set(LAST_BIOME_PHASE, String.valueOf(phase));
+        save();
     }
 
     public static void setAutoSaveEnabled(boolean autoSaveEnabled) {
