@@ -444,13 +444,13 @@ public class GraphicsWorld extends World {
         currColLandscape = colLandscape = road;
         try {
             if (endlessBackgroundAtlas == null) {
-                endlessBackgroundAtlas = Image.createImage("/biome_atlas.png");
+                endlessBackgroundAtlas = Image.createImage("/biome_atlas.jpg");
             }
             if (endlessBackgroundAtlas != null &&
                     (endlessBackground == null || endlessBackgroundIndex != imageIndex ||
                      endlessBackgroundWidth != scWidth || endlessBackgroundHeight != scHeight)) {
-                int tileWidth = 128;
-                int tileHeight = 42;
+                int tileWidth = 256;
+                int tileHeight = 84;
                 int[] pixels = new int[tileWidth * tileHeight];
                 endlessBackgroundAtlas.getRGB(pixels, 0, tileWidth,
                         (imageIndex % 2) * tileWidth, (imageIndex / 2) * tileHeight,
@@ -594,7 +594,7 @@ public class GraphicsWorld extends World {
     }
 
     private void drawCar(Graphics g) {
-        if (game != null && game.isRocketCarSelected()) {
+        if (game != null && game.isRocketCarSelected() && carbody != null) {
             drawRocketCarDetails(g);
         }
         drawRocketBoost(g);
