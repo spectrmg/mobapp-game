@@ -342,19 +342,14 @@ public class GraphicsWorld extends World {
     }
 
     private void drawBg(Graphics g) {
-        // some very boring code
-        if (game.getPoints() == 292) {
-            currColBg = 0x2f92ff;
-            currColLandscape = 0xffffff;
-        } else if (game.getPoints() == 293) {
-            currColBg = colBg;
-            currColLandscape = colLandscape;
+        if (WorldGen.isEnabled && game != null) {
+            drawEndlessBiomeBackground(g);
+            return;
         }
 
         if (bg) {
             int sunR = Math.min(scWidth, scHeight) / 4;
             int sunCenterY = scHeight - scHeight * 3 / 5;
-
             int y1 = sunCenterY + (sunR * 7 / 8);
             int y2 = scHeight;
             int groundHeight = y2 - y1;
@@ -363,7 +358,6 @@ public class GraphicsWorld extends World {
             int sunX = halfScWidth - sunR;
             int sunY = sunCenterY - sunR;
             int sunD = sunR * 2;
-            // sun
             g.fillArc(sunX, sunY, sunD, sunD, 0, 360);
 
             g.setColor(currColBg);
@@ -373,68 +367,149 @@ public class GraphicsWorld extends World {
                 int stripeH = bgLineThickness * 2 * (i + 1) / sunStripes;
                 g.fillRect(sunX, y, sunD, Math.max(1, stripeH));
             }
-
-            g.setColor(currColBg);
             g.fillRect(0, y1, scWidth, groundHeight);
 
             int spreadFactor = Math.max(4, groundHeight / Math.max(1, scWidth));
-            int bgLineStep = Math.max(this.bgLineStep, scWidth / 8);
+            int lineStep = Math.max(this.bgLineStep, scWidth / 8);
             int l = scWidth * spreadFactor;
-
             int offset = (carX - bgXOffset) / 32;
-
             int maxThickness = Math.max(2, bgLineThickness * 2);
-            int minThickness = 1;
             int halfNear = maxThickness / 2;
-            int halfFar = minThickness / 2;
+            int halfFar = 0;
 
             g.setColor(191, 0, 127);
             int ii = 0;
-            int n = l / bgLineStep;
-            // vertical lines
+            int n = l / lineStep;
             for (int i = 0; i < n; i++) {
-                int x2 = -(ii + (offset) % bgLineStep - l / 2);
-                ii += bgLineStep;
-
+                int x2 = -(ii + offset % lineStep - l / 2);
+                ii += lineStep;
                 int x1 = x2 / spreadFactor;
-
                 int screenX1 = x1 + halfScWidth;
                 int screenX2 = x2 + halfScWidth;
-
-                if (screenX2 + halfNear < 0 && screenX1 + halfFar < 0) {
-                    continue;
-                }
-                if (screenX2 - halfNear > scWidth && screenX1 - halfFar > scWidth) {
-                    continue;
-                }
-
-                g.fillTriangle(
-                        screenX1 - halfFar, y1,
-                        screenX1 + halfFar, y1,
-                        screenX2 + halfNear, y2
-                );
-                g.fillTriangle(
-                        screenX1 - halfFar, y1,
-                        screenX2 + halfNear, y2,
-                        screenX2 - halfNear, y2
-                );
+                if (screenX2 + halfNear < 0 && screenX1 + halfFar < 0) continue;
+                if (screenX2 - halfNear > scWidth && screenX1 - halfFar > scWidth) continue;
+                g.fillTriangle(screenX1 - halfFar, y1, screenX1 + halfFar, y1, screenX2 + halfNear, y2);
+                g.fillTriangle(screenX1 - halfFar, y1, screenX2 + halfNear, y2, screenX2 - halfNear, y2);
             }
-
-            // horizontal lines
-            n = Math.max(8, groundHeight * 2 / bgLineStep);
+            n = Math.max(8, groundHeight * 2 / lineStep);
             for (int i = 0; i < n; i++) {
-                if (i == 1) {
-                    continue;
-                }
-
+                if (i == 1) continue;
                 int i2 = i * i;
                 int n2 = n * n;
-
                 int y = y1 + groundHeight * i2 / n2;
-                int h = minThickness + (maxThickness - minThickness) * i2 / n2;
-
+                int h = 1 + (maxThickness - 1) * i2 / n2;
                 g.fillRect(0, y, scWidth, h);
             }
+        }
+    }
+
+    /**
+     * Endless-mode scenery. Every 50 points changes day/night; every 100
+     * points advances to the next biome. The scenery is deliberately drawn
+     * with the platform Graphics API so it works on all game ports.
+     */
+    private void drawEndlessBiomeBackground(Graphics g) {
+        int points = Math.max(0, game.getPoints());
+        int phase = points / 50;
+        int biome = (phase / 2) % 4;
+        boolean night = (phase % 2) == 1;
+
+        int sky;
+        int far;
+        int near;
+        int ground;
+        int sunMoon;
+        switch (biome) {
+            case 1: // ice
+                sky = night ? 0x07182F : 0xBDEBFA;
+                far = night ? 0x263F70 : 0x91D0E2;
+                near = night ? 0x182E56 : 0x65AFC8;
+                ground = night ? 0xD0E7F5 : 0xEAFBFF;
+                sunMoon = night ? 0xDCEBFF : 0xFFFFFF;
+                break;
+            case 2: // forest
+                sky = night ? 0x10182E : 0xA9D9F2;
+                far = night ? 0x203C3A : 0x6D9B69;
+                near = night ? 0x142B28 : 0x356B45;
+                ground = night ? 0x1A382D : 0x477B43;
+                sunMoon = night ? 0xE6E7FF : 0xFFE58A;
+                break;
+            case 3: // volcanic
+                sky = night ? 0x210F25 : 0xF3A06D;
+                far = night ? 0x54283A : 0xB96548;
+                near = night ? 0x351B32 : 0x713B38;
+                ground = night ? 0x211923 : 0x49302E;
+                sunMoon = night ? 0xF5D7C5 : 0xFFD078;
+                break;
+            default: // desert
+                sky = night ? 0x111B3B : 0xF6C978;
+                far = night ? 0x34365D : 0xE7A653;
+                near = night ? 0x242747 : 0xC9823E;
+                ground = night ? 0x171B35 : 0xB9783B;
+                sunMoon = night ? 0xE5E9FF : 0xFFF0A8;
+                break;
+        }
+
+        currColBg = colBg = sky;
+        currColLandscape = colLandscape = ground;
+        g.setColor(sky);
+        g.fillRect(0, 0, scWidth, scHeight);
+
+        int radius = Math.max(5, Math.min(scWidth, scHeight) / 13);
+        int celestialX = scWidth * 4 / 5;
+        int celestialY = scHeight / 4;
+        g.setColor(sunMoon);
+        g.fillArc(celestialX - radius, celestialY - radius, radius * 2, radius * 2, 0, 360);
+
+        if (night) {
+            g.setColor(sky);
+            for (int i = 0; i < 24; i++) {
+                int sx = (i * 73 + 19) % Math.max(1, scWidth);
+                int sy = (i * 47 + 11) % Math.max(1, scHeight * 2 / 3);
+                g.fillArc(sx, sy, 2, 2, 0, 360);
+            }
+        } else if (biome == 1) {
+            // Soft daytime ice haze.
+            g.setColor(0xE9FBFF);
+            g.fillArc(scWidth / 6, scHeight / 7, radius, radius, 0, 360);
+        }
+
+        int horizon = scHeight * 3 / 5;
+        int drift = (carX / 180) % Math.max(1, scWidth);
+        g.setColor(far);
+        for (int i = -1; i < 4; i++) {
+            int x = i * (scWidth / 3) - drift / 3;
+            int peak = horizon - scHeight / (biome == 1 ? 3 : 5) - (i % 2 == 0 ? scHeight / 12 : 0);
+            g.fillTriangle(x, horizon, x + scWidth / 6, peak, x + scWidth / 3, horizon);
+        }
+        g.setColor(near);
+        for (int i = -1; i < 5; i++) {
+            int x = i * (scWidth / 4) - drift;
+            int peak = horizon + scHeight / 12 - (i % 2 == 0 ? scHeight / 7 : scHeight / 10);
+            g.fillTriangle(x, horizon + scHeight / 8, x + scWidth / 8, peak, x + scWidth / 4, horizon + scHeight / 8);
+        }
+        g.setColor(ground);
+        g.fillRect(0, horizon + scHeight / 8, scWidth, scHeight - (horizon + scHeight / 8));
+
+        if (biome == 0) { // desert dunes
+            g.setColor(near);
+            g.fillArc(-scWidth / 4, horizon, scWidth / 2, scHeight / 3, 0, 180);
+            g.fillArc(scWidth / 2, horizon + scHeight / 12, scWidth * 3 / 4, scHeight / 3, 0, 180);
+        } else if (biome == 1) { // snow caps
+            g.setColor(0xF4FCFF);
+            g.fillTriangle(scWidth / 6, horizon - scHeight / 8, scWidth / 4, horizon - scHeight / 3, scWidth / 3, horizon - scHeight / 8);
+            g.fillTriangle(scWidth * 2 / 3, horizon - scHeight / 10, scWidth * 3 / 4, horizon - scHeight / 4, scWidth * 5 / 6, horizon - scHeight / 10);
+        } else if (biome == 2) { // forest tree silhouettes
+            g.setColor(near);
+            for (int i = 0; i < 7; i++) {
+                int x = (i * scWidth / 6) - (carX / 100) % Math.max(1, scWidth / 6);
+                g.fillTriangle(x, horizon + scHeight / 5, x + scWidth / 16, horizon - scHeight / 8, x + scWidth / 8, horizon + scHeight / 5);
+            }
+        } else { // volcanic peaks
+            g.setColor(0x38252D);
+            g.fillTriangle(scWidth / 5, horizon + scHeight / 8, scWidth / 2, horizon - scHeight / 3, scWidth * 4 / 5, horizon + scHeight / 8);
+            g.setColor(0xF07845);
+            g.fillTriangle(scWidth * 9 / 20, horizon - scHeight / 5, scWidth / 2, horizon - scHeight / 3, scWidth * 11 / 20, horizon - scHeight / 5);
         }
     }
 
